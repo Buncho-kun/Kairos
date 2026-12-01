@@ -9826,7 +9826,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         (R.tot == null ? "—" : R.tot) +
         (s.rule === "single" ? "" : "<small> / " + s.max + "</small>") +
         '</div><div class="l">' +
-        (R.lab ? esc(R.lab) : "<span>未入力</span>") +
+        (R.lab ? esc(R.lab) : !s.cut && R.ans ? "<span>重症度区分の目安なし</span>" : "<span>未入力</span>") +
         (R.extra && R.ans ? "<span>" + esc(R.extra) + "</span>" : "") +
         "</div></div>";
     if (!SC_LABRULE[s.rule])
@@ -10912,7 +10912,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   // ツールの目次：それぞれ何ができるかを一言で
   const TOOL_DESC = {
     dx: "ICD-11の診断に必要な特徴と鑑別。病名・コード・症状から探す",
-    sc: "PHQ-9、GAD-7、HAM-Dなど。答えを押すと合計点と目安が出る",
+    sc: "PHQ-9、GAD-7、HAM-D、BPRS、BE-PSD-Jなど。答えを押すと合計点と目安が出る",
     cv: "抗精神病薬のCP換算と、ベンゾジアゼピン系のBZ換算",
     ix: "薬の組み合わせごとの注意。1剤なら注意が必要な相手",
     pt: "精神療法の対象・進め方・根拠と、診察での言い方の例",
