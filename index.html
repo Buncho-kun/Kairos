@@ -2907,6 +2907,8 @@ textarea {
 .rn-b.ci { background:var(--alert); color:#fff; }
 .rn-b.dose { color:var(--caution); box-shadow:inset 0 0 0 1px var(--caution); }
 .rn-b.avoid { background:var(--caution); color:#fff; }
+.nocopy { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+.nocopy input, .nocopy textarea { -webkit-user-select:text; user-select:text; }
 .rn-b.care { color:var(--sub); box-shadow:inset 0 0 0 1px var(--rule); }
 .cm-t { width:100%; border-collapse:collapse; font-size:13px; }
 .cm-t th, .cm-t td { padding:7px 6px; border-bottom:1px solid var(--rule); vertical-align:top; text-align:left; }
@@ -6861,6 +6863,23 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     L.push("", "> AI要約。数値・用量は原典で確認すること。");
     return L.join("\n");
   }
+  // 診断基準（ICD-11の非公式訳）はコピー・切り取り・長押しメニューを止める
+  const inNoCopy = (n) => {
+    const el = n && (n.nodeType === 1 ? n : n.parentElement);
+    return !!(el && el.closest && el.closest(".nocopy") && !el.closest("input,textarea"));
+  };
+  ["copy", "cut"].forEach((ev) =>
+    document.addEventListener(ev, (e) => {
+      const sel = window.getSelection && window.getSelection();
+      if (inNoCopy(e.target) || (sel && (inNoCopy(sel.anchorNode) || inNoCopy(sel.focusNode)))) {
+        e.preventDefault();
+        if (e.clipboardData) e.clipboardData.setData("text/plain", "");
+      }
+    }),
+  );
+  document.addEventListener("contextmenu", (e) => {
+    if (inNoCopy(e.target)) e.preventDefault();
+  });
   $("act-copy").addEventListener("click", async () => {
     let text = "";
     if (S.openKind === "manual") {
@@ -9493,7 +9512,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
           esc(e.id) +
           '">' +
           dxCkText(e.id) +
-          '</span><button type="button" class="btn" data-t="dx-ckcopy">結果をコピー</button><button type="button" class="btn" data-t="dx-ckclr">クリア</button></div>'
+          '</span><button type="button" class="btn" data-t="dx-ckclr">クリア</button></div>'
         : "") +
       dxItemsHTML(e.it, lang, e.id) +
       "</section>";
@@ -9577,7 +9596,6 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
           "</ul>",
       );
     h += dxSourceHTML() + "</div>";
-    h += '<button type="button" class="btn addbtn" data-t="copy">Markdownでコピー</button>';
     return h;
   }
   function dxBar(title, right) {
@@ -9671,7 +9689,6 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       "</div></section>";
     h +=
       '<p class="caveat">鑑別のポイントは、CDDRの必須の特徴をこのアプリで短く要約したものです。診断は各ページの要件で確認してください。</p>';
-    h += '<button type="button" class="btn addbtn" data-t="copy">Markdownでコピー</button>';
     return h;
   }
   function dxSymMarkdown() {
@@ -10982,8 +10999,10 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (S.tool === "dx")
       return (
         h +
+        '<div class="nocopy">' +
         dxHTML() +
-        '<p class="caveat">ICD-11 CDDR（WHO 2024）の必須の特徴。日本語は非公式訳で、WHOは訳に責任を負いません。ICD-10の対応は目安です。</p></div>'
+        "</div>" +
+        '<p class="caveat">ICD-11 CDDR（WHO 2024）の必須の特徴。日本語は正式な日本語版ではなく、このアプリでの非公式訳です（WHOは訳に責任を負いません）。カルテなどに転記されないよう、本文はコピーできないようにしています。ICD-10の対応は目安です。</p></div>'
       );
     const td = toolDoc(S.tool);
     if (!td)
@@ -11133,8 +11152,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   function toolMarkdown() {
     if (S.tool === "preg" || S.tool === "kampo" || S.tool === "pt" || S.tool === "ps" || S.tool === "og" || S.tool === "cm" || S.tool === "ae") return "";
+    // 診断基準（ICD-11）の本文は非公式訳のため、コピー用のテキストを作らない
     return S.tool === "dx"
-      ? dxMarkdown()
+      ? ""
       : S.tool === "sc"
         ? S.scv.open && DXSC[S.scv.open]
           ? scReport(DXSC[S.scv.open])
@@ -11537,8 +11557,6 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       dxKeepScroll(() => {
         S.dx.ck = {};
       });
-    } else if (t === "dx-ckcopy") {
-      copyText(dxCkReport(), b);
     } else if (t === "dx-fav") {
       const id = v || S.dx.open;
       if (!id) return;
