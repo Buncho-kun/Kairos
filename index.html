@@ -2908,6 +2908,8 @@ textarea {
 .rn-b.dose { color:var(--caution); box-shadow:inset 0 0 0 1px var(--caution); }
 .rn-b.avoid { background:var(--caution); color:#fff; }
 .nocopy { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+#back-hint { position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--ink); color:var(--sheet); padding:9px 14px; border-radius:999px; font-size:13px; font-weight:700; opacity:0; pointer-events:none; transition:opacity .2s; z-index:9999; white-space:nowrap; }
+#back-hint.on { opacity:.92; }
 .nocopy input, .nocopy textarea { -webkit-user-select:text; user-select:text; }
 .rn-b.care { color:var(--sub); box-shadow:inset 0 0 0 1px var(--rule); }
 .cm-t { width:100%; border-collapse:collapse; font-size:13px; }
@@ -4893,6 +4895,75 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     }
   }
   $("back").addEventListener("click", closeItem);
+  // スマホの「戻る」操作（Androidの戻るボタン・スワイプ、iPhoneの端からのスワイプ）でアプリが閉じないようにする。
+  // 履歴に目印を1つ置き、戻る操作が来たら、開いている画面を1段階閉じて目印を置き直す。
+  // 閉じるものがないときは案内を出し、続けてもう一度戻るとアプリを閉じる。
+  const backHint = (() => {
+    let el = null, tm = 0;
+    return (msg) => {
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "back-hint";
+        el.setAttribute("role", "status");
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.classList.add("on");
+      clearTimeout(tm);
+      tm = setTimeout(() => el.classList.remove("on"), 2600);
+    };
+  })();
+  function backStep() {
+    if (document.getElementById("kx-gate") || document.getElementById("kx-agree")) return "skip";
+    if (!$("copybox").hidden) {
+      $("copybox").hidden = true;
+      return true;
+    }
+    if (S.openId && !$("sheet").hidden) {
+      closeItem();
+      return true;
+    }
+    if (!$("gsearch").hidden) {
+      gsClose();
+      return true;
+    }
+    if (S.tab === "tools") {
+      if (S.tool === "dx" && S.dx && S.dx.open) {
+        dxBack();
+        return true;
+      }
+      if (S.tool === "sc" && S.scv && S.scv.open) {
+        scBack();
+        return true;
+      }
+      if (S.tool && S.tool !== "toc") {
+        S.tool = "toc";
+        renderTools();
+        toTop();
+        return true;
+      }
+    }
+    if (S.tab !== "feed") {
+      go("feed");
+      return true;
+    }
+    return false;
+  }
+  try {
+    if (!(history.state && history.state.kxGuard)) history.pushState({ kxGuard: 1 }, "");
+    window.addEventListener("popstate", () => {
+      const r = backStep();
+      if (r === true || r === "skip") {
+        history.pushState({ kxGuard: 1 }, "");
+        return;
+      }
+      backHint("アプリを閉じるには、もう一度戻る操作をしてください");
+      // 少し待っても閉じなければ、目印を置き直す（うっかりの戻る操作に備える）
+      setTimeout(() => {
+        if (!(history.state && history.state.kxGuard)) history.pushState({ kxGuard: 1 }, "");
+      }, 2600);
+    });
+  } catch (e) {}
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (!$("copybox").hidden) {
