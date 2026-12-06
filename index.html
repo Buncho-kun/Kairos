@@ -2906,6 +2906,7 @@ textarea {
 .rn-b { display:inline-block; font-size:11px; font-weight:700; line-height:1.7; padding:0 7px; border-radius:999px; white-space:nowrap; }
 .rn-b.ci { background:var(--alert); color:#fff; }
 .rn-b.dose { color:var(--caution); box-shadow:inset 0 0 0 1px var(--caution); }
+.rn-b.avoid { background:var(--caution); color:#fff; }
 .rn-b.care { color:var(--sub); box-shadow:inset 0 0 0 1px var(--rule); }
 .cm-t { width:100%; border-collapse:collapse; font-size:13px; }
 .cm-t th, .cm-t td { padding:7px 6px; border-bottom:1px solid var(--rule); vertical-align:top; text-align:left; }
@@ -7162,7 +7163,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     ["ix", "相互作用"],
     ["pt", "精神療法"],
     ["ps", "心理検査"],
-    ["og", "肝・腎"],
+    ["og", "身体疾患と禁忌"],
     ["ae", "抗てんかん薬"],
     ["cm", "2剤比較"],
     ["preg", "妊娠・授乳"],
@@ -10470,11 +10471,24 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       "</div>"
     );
   }
-  const OG_RANK = { none: 0, care: 1, dose: 2, ci: 3 };
-  const OG_LAB = { none: "記載なし", care: "注意のみ", dose: "用量指定", ci: "禁忌あり" };
+  const OG_RANK = { none: 0, care: 1, dose: 2, avoid: 3, ci: 4 };
+  const OG_LAB = { none: "記載なし", care: "注意のみ", dose: "用量指定", avoid: "原則投与しない", ci: "禁忌あり" };
+  // 病名ごとの扱い：腎(rn)・肝(hp)は従来の項目、そのほかは dz[病名]
+  function ogEnt(x, k) {
+    return k === "rn" || k === "hp" ? x[k] : (x.dz || {})[k];
+  }
   function ogLv(x) {
-    const a = (x.rn && x.rn.lv) || "none", b = (x.hp && x.hp.lv) || "none";
-    return S.og.m === "rn" ? a : S.og.m === "hp" ? b : OG_RANK[a] >= OG_RANK[b] ? a : b;
+    const m = S.og.m;
+    if (m === "both") {
+      const a = (x.rn && x.rn.lv) || "none", b = (x.hp && x.hp.lv) || "none";
+      return OG_RANK[a] >= OG_RANK[b] ? a : b;
+    }
+    const o = ogEnt(x, m);
+    return (o && o.lv) || "none";
+  }
+  function ogDzName(k) {
+    const d = arr((TD.organ || {}).diseases).find((z) => z.k === k);
+    return d ? d.l : k === "rn" ? "腎機能障害" : k === "hp" ? "肝機能障害" : k;
   }
   function aeRowHTML(x, tag) {
     return pgCardHTML(
@@ -10572,17 +10586,28 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     );
   }
   function ogRowHTML(x) {
-    const b = (k, o) => '<span class="rn-b ' + esc(o.lv) + '">' + k + "：" + OG_LAB[o.lv] + "</span>";
-    const src = x.src && safeUrl(x.src.url);
+    const lv = ogLv(x);
+    const cur = S.og.m === "both" ? "腎・肝" : ogDzName(S.og.m);
+    const srcA = (o) => {
+      if (!o) return "";
+      const u = safeUrl(o.url);
+      return u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(o.label) + "</a>" : esc(o.label);
+    };
+    // 選んだ病名を先頭に、ほかの病名は扱いの重い順に並べる
+    const keys = ["rn", "hp"].concat(arr((TD.organ || {}).diseases).map((z) => z.k).filter((k) => k !== "rn" && k !== "hp"));
+    const rows = keys
+      .map((k) => [k, ogEnt(x, k)])
+      .filter(([k, o]) => o && o.t && (o.lv !== "none" || k === "rn" || k === "hp"))
+      .sort((p, q) => (q[0] === S.og.m) - (p[0] === S.og.m) || OG_RANK[q[1].lv] - OG_RANK[p[1].lv]);
+    const more = rows.filter(([k, o]) => k !== S.og.m && o.lv !== "none").length;
     return pgCardHTML(
       "t:og:" + x.id,
       '<div class="rn-n"><b>' + esc(x.n) + "</b><span>" + esc(x.c) + "</span></div>",
-      b("腎", x.rn || {}) + b("肝", x.hp || {}),
+      '<span class="rn-b ' + esc(lv) + '">' + esc(cur) + "：" + OG_LAB[lv] + "</span>" + (more ? '<span class="pg-tg">ほかの病気 ' + more + "</span>" : ""),
       "",
-      pgLine("腎機能障害", x.rn && x.rn.t) +
-        pgLine("肝機能障害", x.hp && x.hp.t) +
-        (x.src
-          ? '<p class="note">出典：' + (src ? '<a href="' + esc(src) + '" target="_blank" rel="noopener noreferrer">' + esc(x.src.label) + "</a>" : esc(x.src.label)) + "</p>"
+      rows.map(([k, o]) => pgLine(ogDzName(k) + "（" + OG_LAB[o.lv] + "）", o.t)).join("") +
+        (x.src || x.src2
+          ? '<p class="note">出典：' + [x.src2 ? srcA(x.src2) + "（2.禁忌・9.1）" : "", x.src ? srcA(x.src) + "（9.2・9.3）" : ""].filter(Boolean).join("、") + "</p>"
           : ""),
     );
   }
@@ -10601,14 +10626,25 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       })
       .join("");
   }
+  function ogSync() {
+    const L = $("og-list");
+    if (L) L.innerHTML = ogListHTML();
+    document.querySelectorAll("[data-ogm]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.ogm === S.og.m)));
+    const sel = document.querySelector("[data-ogd]");
+    if (sel && sel.value !== S.og.m) sel.value = S.og.m;
+  }
   function ogHTML() {
     const d = TD.organ || {};
     return (
       '<p class="hint">' + esc(d.intro || "") + "</p>" +
       '<section class="tcard"><label class="sr" for="og-q">薬を探す</label><input id="og-q" class="field big" type="search" enterkeyhint="search" placeholder="薬の名前・分類で探す（例：クエチアピン、睡眠薬）" autocomplete="off" value="' +
       esc(S.og.q) +
-      '"><div class="pgk" role="group" aria-label="どの機能障害で見るか">' +
-      [["rn", "腎機能障害"], ["hp", "肝機能障害"], ["both", "両方"]]
+      '"><label class="fl">病名を選ぶ<select class="tsel" data-ogd>' +
+      arr(d.diseases)
+        .map((z) => '<option value="' + esc(z.k) + '"' + (z.k === S.og.m ? " selected" : "") + ">" + esc(z.l) + "</option>")
+        .join("") +
+      '</select></label><div class="pgk" role="group" aria-label="よく使う病名">' +
+      [["rn", "腎"], ["hp", "肝"], ["hf", "心不全"], ["arr", "QT・不整脈"], ["dm", "糖尿病"], ["pd", "パーキンソン"], ["gl", "緑内障"], ["ep", "てんかん"]]
         .map(([k, l]) => '<button type="button" data-ogm="' + k + '" aria-pressed="' + (S.og.m === k) + '">' + l + "</button>")
         .join("") +
       "</div></section>" +
@@ -10918,7 +10954,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     ix: "薬の組み合わせごとの注意。1剤なら注意が必要な相手",
     pt: "精神療法の対象・進め方・根拠と、診察での言い方の例",
     ps: "心理検査の対象、分かること、結果の読み方",
-    og: "腎機能・肝機能が悪い人での、電子添文上の扱い",
+    og: "心不全・不整脈・糖尿病・緑内障・腎・肝など、病気ごとの禁忌と注意（電子添文）",
     ae: "発作型ごとの薬の選び方、副作用、精神症状への影響",
     cm: "抗精神病薬を2つ選んで、効果と副作用を並べて比べる",
     preg: "妊娠中・授乳中に選びやすい薬と、薬ごとの解説",
@@ -10989,7 +11025,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         : S.tool === "cm"
         ? '<p class="caveat">短期試験の平均的な結果です（' + esc(td.checkedAt || "—") + " 確認）。個々の患者での効果・副作用は大きく異なり得るので、併存疾患や本人の希望とあわせて判断してください。</p></div>"
         : S.tool === "og"
-        ? '<p class="caveat">各薬の電子添文の記載です（' + esc(td.checkedAt || "—") + " 確認）。重症度の判定と最終判断は処方医が行い、最新の添文で確認してください。</p></div>"
+        ? '<p class="caveat">各薬の電子添文の「2. 禁忌」「9.1〜9.3」の記載です（' + esc(td.checkedAt || "—") + " 確認）。「記載なし」は安全という意味ではありません。重症度の判定と最終判断は処方医が行い、最新の添文で確認してください。</p></div>"
         : S.tool === "ps"
         ? '<p class="caveat">要点は各検査の手引・出版社の資料・文献の要約です（' + esc(td.checkedAt || "—") + " 確認）。実施と解釈は手引に従い、訓練を受けた検査者が行ってください。</p></div>"
         : S.tool === "pt"
@@ -11184,9 +11220,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const om = e.target.closest("[data-ogm]");
     if (om) {
       S.og.m = om.dataset.ogm;
-      const L = $("og-list");
-      if (L) L.innerHTML = ogListHTML();
-      document.querySelectorAll("[data-ogm]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.ogm === S.og.m)));
+      ogSync();
       return;
     }
     const pp = e.target.closest("[data-psp]");
@@ -11386,6 +11420,11 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       return;
     }
     if (el.tagName !== "SELECT") return;
+    if (el.hasAttribute("data-ogd")) {
+      S.og.m = el.value;
+      ogSync();
+      return;
+    }
     if (el.dataset.cm) {
       S.cm[el.dataset.cm] = el.value;
       lsSet("pu-cm" + el.dataset.cm, el.value);
