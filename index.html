@@ -9499,7 +9499,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       i10Lines(e) +
       '<div class="dxact">' +
       dxFavBtn(e.id) +
-      '<button type="button" class="btn sm" data-t="dx-cpname">病名をコピー</button></div></section>';
+      // 病名のコピーは、厚労省 ICD-11 和訳にある病名（コード付き）だけ
+      (e.c && DX.codes.some((r) => r.c === e.c && r.ja === e.ja) ? '<button type="button" class="btn sm" data-t="dx-cpname">病名をコピー</button>' : "") +
+      "</div></section>";
     h +=
       '<section class="tcard"><div class="dxlh"><span class="lbl">' +
       (lang === "en" ? "Essential (required) features" : "必須（診断に必要な）特徴") +
