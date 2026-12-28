@@ -2951,6 +2951,9 @@ textarea {
 .pg-x .md ul { margin:0; }
 .pg-x .links { margin:0; font-size:12.5px; }
 .pgk { display:flex; flex-wrap:wrap; gap:6px; }
+.rx-d { margin:4px 0 8px; padding-left:8px; border-left:3px solid var(--rule); }
+.rx-d p { margin:2px 0; }
+.rx-sm .rn-b { margin-right:4px; }
 .rn-b.ev-h { color:var(--ok); box-shadow:inset 0 0 0 1.5px var(--ok); }
 .rn-b.ev-m { color:var(--ok); box-shadow:inset 0 0 0 1px var(--ok); font-weight:500; }
 .rn-b.ins { color:var(--accent); background:var(--accent-soft); }
@@ -7247,6 +7250,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     );
   }
   const TOOLS = [
+    ["rx", "薬の検索"],
     ["dx", "診断基準"],
     ["sc", "評価尺度"],
     ["cv", "薬剤換算"],
@@ -7272,8 +7276,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const v = TOOLS.filter((t) => !off.includes(t[0]));
     return v.length ? v : TOOLS;
   }
-  const TOOL_DB = ["cp", "bz", "ix", "ccr", "preg", "kampo", "pt", "ps", "og", "cm", "ae"];
-  const TOOL_DOC = { cp: "cp", bz: "bz", ix: "ix", ccr: "renal", preg: "preg", kampo: "kampo", pt: "pt", ps: "psytest", og: "organ", cm: "cmp", ae: "aed" };
+  const TOOL_DB = ["rx", "cp", "bz", "ix", "ccr", "preg", "kampo", "pt", "ps", "og", "cm", "ae"];
+  const TOOL_DOC = { rx: "rx", cp: "cp", bz: "bz", ix: "ix", ccr: "renal", preg: "preg", kampo: "kampo", pt: "pt", ps: "psytest", og: "organ", cm: "cmp", ae: "aed" };
   const TD = {};
   function lsGet(k, d) {
     try {
@@ -10723,6 +10727,141 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const sel = document.querySelector("[data-ogd]");
     if (sel && sel.value !== S.og.m) sel.value = S.og.m;
   }
+  /* 薬の検索：商品名・一般名から、種類・保険適応・用法用量・相互作用をまとめて見る（データは tools の rx と ix・cp・bz・aed） */
+  S.rx = { q: "", c: "all" };
+  const RX_CHIPS = [["all", "すべて"], ["抗精神病薬", "抗精神病薬"], ["抗うつ薬", "抗うつ薬"], ["気分安定薬", "気分安定薬"], ["抗不安薬", "抗不安薬"], ["睡眠薬", "睡眠薬"], ["認知症", "抗認知症薬"], ["ADHD", "ADHD治療薬"], ["てんかん", "抗てんかん薬"]];
+  const RX_ORDER = ["抗精神病薬", "抗うつ薬", "気分安定薬", "抗不安薬", "睡眠薬", "抗認知症薬", "ADHD治療薬", "抗てんかん薬"];
+  function rxBase(n) {
+    return String(n || "").replace(/[（(].*$/, "");
+  }
+  function rxAll() {
+    const d = TD.rx || {};
+    const L = arr(d.list).map((x) => Object.assign({ mono: 1 }, x));
+    const seenIx = new Set(L.map((x) => x.ix).filter(Boolean));
+    const have = new Set(L.map((x) => toKata(rxBase(x.g))));
+    const IXL = { ap: "抗精神病薬", ad: "抗うつ薬", ms: "気分安定薬・抗てんかん薬", hy: "睡眠薬・抗不安薬", ot: "ADHD・認知症・パーキンソン" };
+    IX.forEach((o) => {
+      if (seenIx.has(o.id) || have.has(toKata(rxBase(o.n)))) return;
+      have.add(toKata(rxBase(o.n)));
+      const c = IXL[o.k] || ((IX_CAT.find((z) => z[0] === o.k) || [])[1] || "その他");
+      L.push({ id: "ix:" + o.id, g: o.n, b: o.b || "", cls: c, ix: o.id, mono: 0, other: !IXL[o.k] });
+    });
+    const add = (n, b, cls) => {
+      const k = toKata(rxBase(n));
+      if (!n || have.has(k)) return;
+      have.add(k);
+      L.push({ id: "n:" + n, g: n, b: b || "", cls, mono: 0 });
+    };
+    const cp = TD.cp || {};
+    arr(cp.oral).concat(arr(cp.inj), arr(cp.lai)).forEach((x) => add(x.n, x.b, "抗精神病薬"));
+    arr((TD.bz || {}).list).forEach((x) => add(x.n, x.b, "睡眠薬・抗不安薬"));
+    arr((TD.aed || {}).list).forEach((x) => add(x.n, x.b, "抗てんかん薬"));
+    L.forEach((x) => {
+      x.key = toKata([x.g, x.b, x.nm, x.sub, x.cls].concat(arr(x.ind)).join(" "));
+      x.nk = toKata(x.g + " " + x.b + " " + (x.nm || ""));
+    });
+    return L;
+  }
+  function rxIxHTML(x) {
+    const d = x.ix && IXM[x.ix];
+    if (!d) return "";
+    const P = { ci: [], major: [] };
+    IX.forEach((o) => {
+      if (o.id === d.id) return;
+      const fs = pairFind(d.id, o.id);
+      if (!fs.length) return;
+      if (fs.some((f) => f.lv === "ci")) P.ci.push(o.n);
+      else if (fs.some((f) => f.lv === "major")) P.major.push(o.n);
+    });
+    return (
+      '<div class="pg-h">相互作用ツールでの判定（登録された薬の中で）</div>' +
+      (P.ci.length ? '<p><span class="rn-b ci">併用禁忌</span> ' + esc(P.ci.join("、")) + "</p>" : "") +
+      (P.major.length ? '<p><span class="rn-b avoid">要注意</span> ' + esc(P.major.join("、")) + "</p>" : "") +
+      (!P.ci.length && !P.major.length ? '<p class="note">併用禁忌・要注意の相手は登録されていません。</p>' : "") +
+      '<div class="row"><button type="button" class="btn" data-rxix="' + esc(d.id) + '">相互作用ツールで組み合わせを確かめる</button></div>'
+    );
+  }
+  function rxLinksHTML(x) {
+    const base = toKata(rxBase(x.g));
+    if (!base) return "";
+    const hit = (n) => toKata(String(n || "")).indexOf(base) === 0;
+    const cp = TD.cp || {};
+    const L = [];
+    if (arr((TD.organ || {}).list).some((o) => hit(o.n))) L.push(["og", "身体疾患と禁忌"]);
+    if (arr((TD.renal || {}).drugs).some((o) => hit(o.n))) L.push(["ccr", "腎機能での量"]);
+    if (arr((TD.preg || {}).drugs).some((o) => hit(o.n))) L.push(["preg", "妊娠・授乳"]);
+    if (arr(cp.oral).concat(arr(cp.inj), arr(cp.lai)).some((o) => hit(o.n))) L.push(["cp", "CP換算"]);
+    if (arr((TD.bz || {}).list).some((o) => hit(o.n))) L.push(["bz", "BZ換算"]);
+    if (!L.length) return "";
+    return '<div class="pg-h">ほかのツールで見る</div><div class="pgk">' + L.map(([t, l]) => '<button type="button" data-rxgo="' + t + '" data-rxn="' + esc(rxBase(x.g)) + '">' + esc(l) + "</button>").join("") + "</div>";
+  }
+  function rxCardHTML(x) {
+    const head = '<div class="rn-n"><b>' + esc(x.g) + "</b>" + (x.b ? "<span>" + esc(x.b) + "</span>" : "") + "</div>";
+    const badges = '<span class="pg-tg">' + esc(x.cls) + "</span>" + (x.sub ? '<span class="pg-tg">' + esc(x.sub) + "</span>" : "") + (x.mono ? "" : '<span class="rn-b none">用法・用量は未収載</span>');
+    const line = x.mono ? "適応：" + arr(x.ind).join("／") : "";
+    let body = "";
+    if (x.mono) {
+      body += pgLine("販売名", x.nm) + pgLine("剤形", x.form);
+      body += '<div class="pg-h">保険適応（効能・効果）</div>' + ulHTML(x.ind);
+      body +=
+        '<div class="pg-h">用法・用量</div>' +
+        arr(x.dose)
+          .map(
+            (d) =>
+              '<div class="rx-d"><p><b>' + esc(d.h) + "</b></p>" +
+              (d.s || d.mx ? '<p class="rx-sm">' + (d.s ? '<span class="rn-b dose">開始 ' + esc(d.s) + "</span> " : "") + (d.mx ? '<span class="rn-b care">上限 ' + esc(d.mx) + "</span>" : "") + "</p>" : "") +
+              "<p>" + mdInline(d.t) + "</p></div>",
+          )
+          .join("");
+      if (arr(x.dn).length) body += '<div class="pg-h">用量の注意（増やし方・腎肝機能・併用薬）</div>' + ulHTML(x.dn);
+      if (x.ixnote) body += pgLine("禁忌・警告など", x.ixnote);
+      body += '<div class="pg-h">相互作用（電子添文）</div>';
+      body += arr(x.ci).length ? '<p><span class="rn-b ci">併用禁忌</span></p>' + ulHTML(x.ci) : '<p class="note">併用禁忌（10.1）に挙がる薬はありません。</p>';
+      if (x.cau) body += pgLine("主な併用注意", x.cau);
+    } else {
+      body += '<p class="note">' + (x.other ? "精神科以外の薬です。相互作用だけを見られます。" : "この薬の効能・用法用量はまだ載せていません（順次追加）。電子添文で確認してください。") + "</p>";
+    }
+    body += rxIxHTML(x) + rxLinksHTML(x);
+    if (x.mono) {
+      const u = x.jc ? "https://www.kegg.jp/medicus-bin/japic_med?japic_code=" + encodeURIComponent(x.jc) : "";
+      body += '<p class="note">出典：' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">電子添文（JAPIC／KEGG MEDICUS）</a>' : "電子添文") + "　" + esc(x.rev || "") + "</p>";
+    }
+    return pgCardHTML("t:rx:" + x.id, head, badges, line, body);
+  }
+  function rxListHTML() {
+    if (!TD.rx) return "";
+    const all = rxAll();
+    const q = toKata(String(S.rx.q || "").trim());
+    const okC = (x) => S.rx.c === "all" || String(x.cls).indexOf(S.rx.c) >= 0;
+    let xs;
+    if (q) {
+      xs = all.filter((x) => okC(x) && x.key.indexOf(q) >= 0);
+      const rk = (x) => (x.nk.indexOf(q) === 0 || toKata(x.b).indexOf(q) === 0 ? 0 : x.nk.indexOf(q) >= 0 ? 1 : 2) * 2 + (x.mono ? 0 : 1);
+      xs.sort((a, b) => rk(a) - rk(b) || jaSort(a.g, b.g));
+      if (!xs.length) return '<p class="note">見つかりませんでした。商品名か一般名の一部で探してください（ひらがな可）。</p>';
+      return '<p class="note">' + xs.length + "件</p>" + xs.slice(0, 40).map(rxCardHTML).join("") + (xs.length > 40 ? '<p class="note">ほか ' + (xs.length - 40) + " 件。名前を詳しく入れると絞り込めます。</p>" : "");
+    }
+    xs = all.filter((x) => x.mono && okC(x));
+    const rest = all.filter((x) => !x.mono && !x.other && okC(x)).length;
+    const grp = RX_ORDER.map((c) => [c, xs.filter((x) => x.cls === c)]).filter((g) => g[1].length);
+    return (
+      grp.map(([c, a]) => '<div class="rn-g"><div class="lbl">' + esc(c) + "</div>" + a.sort((p, q2) => jaSort(p.g, q2.g)).map(rxCardHTML).join("") + "</div>").join("") +
+      (rest ? '<p class="note">ほかに、用法・用量が未収載の薬が ' + rest + " 件あります。名前で検索すると、相互作用とほかのツールへの案内を見られます。</p>" : "")
+    );
+  }
+  function rxHTML() {
+    const d = TD.rx || {};
+    return (
+      '<p class="hint">' + esc(d.intro || "") + "</p>" +
+      '<section class="tcard"><label class="sr" for="rx-q">薬を探す</label><input id="rx-q" class="field big" type="search" enterkeyhint="search" placeholder="商品名・一般名・病名で探す（例：エビリファイ、りすぺりどん、不眠症）" autocomplete="off" value="' +
+      esc(S.rx.q) +
+      '"><div class="pgk" role="group" aria-label="薬の種類">' +
+      RX_CHIPS.map(([k, l]) => '<button type="button" data-rxc="' + esc(k) + '" aria-pressed="' + (S.rx.c === k) + '">' + esc(l) + "</button>").join("") +
+      "</div></section>" +
+      '<div id="rx-list">' + rxListHTML() + "</div>" +
+      '<div class="folds">' + fold("t:rx2", "出典と更新履歴", "", toolSrcHTML("rx")) + "</div>"
+    );
+  }
   function ogHTML() {
     const d = TD.organ || {};
     return (
@@ -11038,6 +11177,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   // ツールの目次：それぞれ何ができるかを一言で
   const TOOL_DESC = {
+    rx: "商品名・一般名から、薬の種類・保険適応・用法用量（開始〜上限、増やし方）・相互作用を調べる",
     dx: "ICD-11の診断に必要な特徴と鑑別。病名・コード・症状から探す",
     sc: "PHQ-9、GAD-7、HAM-D、BPRS、BE-PSD-Jなど。答えを押すと合計点と目安が出る",
     cv: "抗精神病薬のCP換算と、ベンゾジアゼピン系のBZ換算",
@@ -11090,7 +11230,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         "</div></div>"
       );
     h +=
-      S.tool === "ae"
+      S.tool === "rx"
+        ? rxHTML()
+        : S.tool === "ae"
         ? aeHTML()
         : S.tool === "cm"
         ? cmHTML()
@@ -11112,7 +11254,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
                   ? ccrHTML()
                   : cvSegHTML() + cpHTML();
     h +=
-      S.tool === "ae"
+      S.tool === "rx"
+        ? '<p class="caveat">電子添文（JAPIC／KEGG MEDICUS掲載版）の効能・効果、用法・用量、相互作用の要約です（' + esc(td.checkedAt || "—") + " 確認）。処方の前に最新の電子添文で確かめ、最終判断は処方医が行ってください。</p></div>"
+        : S.tool === "ae"
         ? '<p class="caveat">てんかん診療ガイドライン2018と電子添文の要約です（' + esc(td.checkedAt || "—") + " 確認）。適応・用量は最新の電子添文で、診断と薬の選択はてんかん専門医と相談してください。</p></div>"
         : S.tool === "cm"
         ? '<p class="caveat">短期試験の平均的な結果です（' + esc(td.checkedAt || "—") + " 確認）。個々の患者での効果・副作用は大きく異なり得るので、併存疾患や本人の希望とあわせて判断してください。</p></div>"
@@ -11133,7 +11277,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   function toolsAfter() {
     if (S.tool === "toc") return;
-    if (S.tool === "dx" || S.tool === "sc" || S.tool === "preg" || S.tool === "kampo" || S.tool === "pt" || S.tool === "ps" || S.tool === "og" || S.tool === "cm" || S.tool === "ae" || !toolDoc(S.tool)) return;
+    if (S.tool === "rx" || S.tool === "dx" || S.tool === "sc" || S.tool === "preg" || S.tool === "kampo" || S.tool === "pt" || S.tool === "ps" || S.tool === "og" || S.tool === "cm" || S.tool === "ae" || !toolDoc(S.tool)) return;
     if (S.tool === "bz") bzUpdate();
     else if (S.tool === "ix") {
       ixSuggest();
@@ -11224,7 +11368,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     }
   }
   function toolMarkdown() {
-    if (S.tool === "preg" || S.tool === "kampo" || S.tool === "pt" || S.tool === "ps" || S.tool === "og" || S.tool === "cm" || S.tool === "ae") return "";
+    if (S.tool === "rx" || S.tool === "preg" || S.tool === "kampo" || S.tool === "pt" || S.tool === "ps" || S.tool === "og" || S.tool === "cm" || S.tool === "ae") return "";
     // 診断基準（ICD-11）の本文は非公式訳のため、コピー用のテキストを作らない
     return S.tool === "dx"
       ? ""
@@ -11308,6 +11452,29 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       const L = $("ae-list");
       if (L) L.innerHTML = aeListHTML();
       document.querySelectorAll("[data-aes]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.aes === S.ae.s)));
+      return;
+    }
+    const rc = e.target.closest("[data-rxc]");
+    if (rc) {
+      S.rx.c = rc.dataset.rxc;
+      const L = $("rx-list");
+      if (L) L.innerHTML = rxListHTML();
+      document.querySelectorAll("[data-rxc]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.rxc === S.rx.c)));
+      return;
+    }
+    const rxi = e.target.closest("[data-rxix]");
+    if (rxi) {
+      S.ix.sel = [rxi.dataset.rxix];
+      S.ix.q = "";
+      goTool("ix", 0);
+      return;
+    }
+    const rxg = e.target.closest("[data-rxgo]");
+    if (rxg) {
+      const t = rxg.dataset.rxgo, n = rxg.dataset.rxn || "";
+      if (t === "og") S.og.q = n;
+      else if (t === "preg") S.pg.q = n;
+      goTool(t, 0);
       return;
     }
     const om = e.target.closest("[data-ogm]");
@@ -11418,7 +11585,11 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   });
   $("main").addEventListener("input", (e) => {
     if (S.tab !== "tools") return;
-    if (e.target.id === "ae-q") {
+    if (e.target.id === "rx-q") {
+      S.rx.q = e.target.value;
+      const L = $("rx-list");
+      if (L) L.innerHTML = rxListHTML();
+    } else if (e.target.id === "ae-q") {
       S.ae.q = e.target.value;
       const L = $("ae-list");
       if (L) L.innerHTML = aeListHTML();
