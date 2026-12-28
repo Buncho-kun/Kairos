@@ -10729,8 +10729,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   /* 薬の検索：商品名・一般名から、種類・保険適応・用法用量・相互作用をまとめて見る（データは tools の rx と ix・cp・bz・aed） */
   S.rx = { q: "", c: "all" };
-  const RX_CHIPS = [["all", "すべて"], ["抗精神病薬", "抗精神病薬"], ["抗うつ薬", "抗うつ薬"], ["気分安定薬", "気分安定薬"], ["抗不安薬", "抗不安薬"], ["睡眠薬", "睡眠薬"], ["認知症", "抗認知症薬"], ["ADHD", "ADHD治療薬"], ["てんかん", "抗てんかん薬"]];
-  const RX_ORDER = ["抗精神病薬", "抗うつ薬", "気分安定薬", "抗不安薬", "睡眠薬", "抗認知症薬", "ADHD治療薬", "抗てんかん薬"];
+  const RX_CHIPS = [["all", "すべて"], ["抗精神病薬", "抗精神病薬"], ["抗うつ薬", "抗うつ薬"], ["気分安定薬", "気分安定薬"], ["抗不安薬", "抗不安薬"], ["睡眠薬", "睡眠薬"], ["認知症", "抗認知症薬"], ["ADHD", "ADHD治療薬"], ["てんかん", "抗てんかん薬"], ["抗パーキンソン薬", "抗パーキンソン薬"], ["アルコール", "アルコール依存症治療薬"], ["覚醒維持薬", "覚醒維持薬"]];
+  const RX_ORDER = ["抗精神病薬", "抗うつ薬", "気分安定薬", "抗不安薬", "睡眠薬", "抗認知症薬", "ADHD治療薬", "抗てんかん薬", "抗パーキンソン薬", "アルコール依存症治療薬", "覚醒維持薬"];
   function rxBase(n) {
     return String(n || "").replace(/[（(].*$/, "");
   }
@@ -10739,6 +10739,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const L = arr(d.list).map((x) => Object.assign({ mono: 1 }, x));
     const seenIx = new Set(L.map((x) => x.ix).filter(Boolean));
     const have = new Set(L.map((x) => toKata(rxBase(x.g))));
+    const haveB = new Set();
+    L.forEach((x) => String(x.b || "").split(/[、,・]/).forEach((t) => t.trim() && haveB.add(toKata(t.trim()))));
+    const dupB = (b) => !!b && String(b).split(/[、,・]/).every((t) => !t.trim() || haveB.has(toKata(t.trim())));
     const IXL = { ap: "抗精神病薬", ad: "抗うつ薬", ms: "気分安定薬・抗てんかん薬", hy: "睡眠薬・抗不安薬", ot: "ADHD・認知症・パーキンソン" };
     IX.forEach((o) => {
       if (seenIx.has(o.id) || have.has(toKata(rxBase(o.n)))) return;
@@ -10748,7 +10751,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     });
     const add = (n, b, cls) => {
       const k = toKata(rxBase(n));
-      if (!n || have.has(k)) return;
+      if (!n || have.has(k) || dupB(b)) return;
       have.add(k);
       L.push({ id: "n:" + n, g: n, b: b || "", cls, mono: 0 });
     };
