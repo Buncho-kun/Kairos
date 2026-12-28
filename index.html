@@ -2645,6 +2645,49 @@ textarea {
   font-size: 12.5px;
   color: var(--sub);
 }
+.scal-box {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px var(--alert);
+  color: var(--ink);
+}
+.scal-box b {
+  color: var(--alert);
+  font-size: 13px;
+}
+.scal-box p {
+  margin: 4px 0;
+  font-weight: 600;
+}
+.scal-box .btn {
+  margin-top: 4px;
+}
+.scr .prov {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sub);
+}
+.sctr {
+  display: inline-block;
+  margin: 0 6px 4px 0;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--press);
+  color: var(--ink);
+}
+.sctr.unofficial,
+.sctr.summary {
+  box-shadow: inset 0 0 0 1px var(--caution);
+  color: var(--caution);
+}
+.scbt {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .scal {
   margin: 0;
   background: var(--alert-soft);
@@ -9925,7 +9968,52 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     );
     return L.join("\n");
   }
+  /* 日本語の出どころ：official 公式日本語版 / unofficial このアプリの非公式訳 / summary このアプリの要約 */
+  function scTr(s) {
+    const j = String(s.jsrc || "");
+    return /非公式訳/.test(j) ? "unofficial" : /要約/.test(j) ? "summary" : /公式/.test(j) ? "official" : "";
+  }
+  const SC_TR = {
+    unofficial: "日本語は本アプリの非公式訳（検証済み日本語版ではない）",
+    summary: "質問・手順は本アプリの要約（公式の用紙の文言ではない）",
+    official: "公式の日本語版",
+  };
+  /* 回答すべき項目（スキップ規則を反映） */
+  function scReq(s, a) {
+    if (s.rule === "cssrs") return [0, 1, 5].concat(a[1] === 1 ? [2, 3, 4] : [], a[5] === 1 ? [6] : []);
+    return s.items.map((it, i) => (it.ns ? -1 : i)).filter((i) => i >= 0);
+  }
   function scCalc(s) {
+    const R = scCalc0(s),
+      a = S.dx.sc[s.id] || [],
+      req = scReq(s, a),
+      miss = req.filter((i) => a[i] == null).length;
+    R.req = req.length;
+    R.got = req.length - miss;
+    let done = miss === 0;
+    if (s.rule === "cam") {
+      const y = (i) => a[i] === 1,
+        no = (i) => a[i] === 0;
+      done = (y(0) && y(1) && (y(2) || y(3))) || no(0) || no(1) || (no(2) && no(3));
+    } else if (s.rule === "asrs") {
+      const pos = s.items.filter((it, i) => a[i] != null && it.th != null && a[i] >= it.th).length,
+        un = s.items.filter((it, i) => a[i] == null).length;
+      done = pos >= 4 || pos + un < 4;
+    } else if (s.rule === "aims") {
+      const m = a.slice(0, s.sum || 7);
+      const pos = m.filter((v) => v != null && v >= 2).length >= 2 || m.some((v) => v != null && v >= 3);
+      done = pos || [0, 1, 2, 3, 4, 5, 6].every((i) => a[i] != null);
+    }
+    R.done = done && R.ans > 0;
+    if (!R.done) {
+      R.prov = s.rule === "cssrs" && R.lv > 0 ? "現時点で少なくとも「" + R.lab + "」（未回答あり。回答が進むと上がることがある）" : "";
+      R.lab = "";
+      R.lv = 0;
+      if (s.rule !== "aims") R.extra = s.rule === "cssrs" ? "" : R.extra && s.rule !== "pcl5" ? R.extra : "";
+    }
+    return R;
+  }
+  function scCalc0(s) {
     const a = S.dx.sc[s.id] || [],
       idx = s.items.map((it, i) => (it.ns ? -1 : i)).filter((i) => i >= 0),
       n = idx.length,
@@ -10038,11 +10126,37 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   const SC_LABRULE = { cssrs: 1, cam: 1 };
   function scBadge(s, R) {
+    if (!R.done) return R.ans ? "未完了" : "";
     if (SC_LABRULE[s.rule]) return s.rule === "cam" && R.lab ? (R.lv ? "陽性" : "陰性") : R.lab;
     return R.tot == null ? "" : R.tot + (s.rule === "single" ? "" : "点");
   }
   function scResHTML(s, R) {
-    let h = SC_LABRULE[s.rule]
+    let h = "";
+    if (R.alerts.length)
+      h +=
+        '<div class="scal-box" role="alert"><b>注意</b>' +
+        R.alerts.map((m) => "<p>" + esc(m) + "</p>").join("") +
+        (s.id !== "cssrs" && DXSC.cssrs ? '<button type="button" class="btn sm" data-t="sc-open" data-v="cssrs">C-SSRSで評価する</button>' : "") +
+        "</div>";
+    if (!R.done) {
+      h +=
+        '<div class="scr lv0"><div class="v">' +
+        (R.tot == null || !R.ans ? "—" : '<small class="prov">暫定 </small>' + R.tot) +
+        (s.rule === "single" || SC_LABRULE[s.rule] ? "" : "<small> / " + s.max + "</small>") +
+        '</div><div class="l">' +
+        (R.ans ? "<span>評価未完了：回答 " + R.got + " / " + R.req + "。" + (SC_LABRULE[s.rule] || s.rule === "asrs" || s.rule === "aims" ? "判定" : "重症度") + "は、必要な項目に回答してから表示します</span>" : "<span>未入力</span>") +
+        (R.prov ? "<span>" + esc(R.prov) + "</span>" : "") +
+        "</div></div>";
+      return (
+        h +
+        '<div class="row"><button type="button" class="btn" data-t="sc-copy"' +
+        (R.ans ? "" : " disabled") +
+        ">" +
+        (R.ans ? "途中経過をコピー（評価未完了）" : "結果をコピー") +
+        '</button><button type="button" class="btn" data-t="sc-clr">クリア</button></div>'
+      );
+    }
+    h += SC_LABRULE[s.rule]
       ? '<div class="scr lv' +
         R.lv +
         '"><div class="l big">' +
@@ -10064,11 +10178,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         R.ans +
         " / " +
         R.n +
-        (R.ans && R.ans < R.n ? "（未回答あり：合計は暫定）" : "") +
         "</div>";
-    R.alerts.forEach((m) => {
-      h += '<p class="scal">' + esc(m) + "</p>";
-    });
     return (
       h +
       '<div class="row"><button type="button" class="btn" data-t="sc-copy">結果をコピー</button><button type="button" class="btn" data-t="sc-clr">クリア</button></div>'
@@ -10087,11 +10197,11 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       '"><div class="t"><b>' +
       (it.ns ? "＊" : no) +
       "</b><span>" +
-      esc(it.q || it.t) +
+      esc(S.dx.scm === "score" ? it.t || it.q : it.q || it.t) +
       (it.ns ? "<em>採点しない</em>" : "") +
-      (en && it.qe ? '<span class="eo" lang="en">' + esc(it.qe) + "</span>" : "") +
+      (en && it.qe && S.dx.scm !== "score" ? '<span class="eo" lang="en">' + esc(it.qe) + "</span>" : "") +
       "</span></div>" +
-      (it.n ? '<p class="sin">' + esc(it.n) + "</p>" : "") +
+      (it.n && S.dx.scm !== "score" ? '<p class="sin">' + esc(it.n) + "</p>" : "") +
       '<div class="so' +
       (cp ? " cp" : "") +
       (s.lab ? " lb" : "") +
@@ -10148,6 +10258,20 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       a = S.dx.sc[s.id] || [],
       d = new Date(),
       ds = d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
+    const tr = scTr(s),
+      trL = tr ? "※" + SC_TR[tr] + (S.dx.scm === "score" ? "。正式な質問紙で実施し点数のみ入力" : "") : S.dx.scm === "score" ? "※正式な質問紙で実施し点数のみ入力" : "";
+    if (!R.done) {
+      const L0 = [
+        "【評価未完了】" + s.n + "：回答 " + R.got + " / " + R.req + (R.tot != null && !SC_LABRULE[s.rule] && s.rule !== "single" ? "、暫定合計 " + R.tot + "点（未回答は含まない。重症度は判定していない）" : "") + "　" + ds,
+      ];
+      if (R.prov) L0.push(R.prov);
+      let no0 = 0;
+      if (s.rule !== "single")
+        L0.push("各項目：" + s.items.map((it, i) => (it.ns ? null : ++no0 + ")" + (a[i] == null ? "未回答" : a[i]))).filter(Boolean).join(" "));
+      R.alerts.forEach((m) => L0.push("※" + m));
+      if (trL) L0.push(trL);
+      return L0.join("\n");
+    }
     const L = [
       s.n +
         "：" +
@@ -10163,7 +10287,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     ];
     if (R.extra && R.ans && s.rule !== "single")
       L.push(s.rule === "cssrs" ? "対応の目安：" + R.extra : R.extra);
-    if (R.ans < R.n) L.push("未回答 " + (R.n - R.ans) + "項目");
+    if (R.ans < R.n)
+      L.push(s.rule === "cssrs" ? "質問しなかった項目 " + (R.n - R.ans) + "（スキップ規則による）" : "未回答 " + (R.n - R.ans) + "項目（判定は回答済みの項目で確定）");
     const ov = (it, x) => {
       const o = it.o.find((o) => o[0] === x);
       return s.lab && o ? o[1] : x;
@@ -10184,6 +10309,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       }
     });
     R.alerts.forEach((m) => L.push("※" + m));
+    if (trL) L.push(trL);
     return L.join("\n");
   }
   function dxScHTML() {
@@ -10210,7 +10336,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       "・評価期間：" +
       esc(s.per) +
       "</div>" +
-      (s.jsrc ? '<p class="note">' + esc(s.jsrc) + "</p>" : "") +
+      (s.jsrc ? '<p class="note">' + (scTr(s) ? '<span class="sctr ' + scTr(s) + '">' + esc(SC_TR[scTr(s)]) + "</span>" : "") + esc(s.jsrc) + "</p>" : "") +
       '<div class="dxact">' +
       dxFavBtn("sc:" + s.id) +
       "</div></section>";
@@ -10221,13 +10347,22 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const en = S.dx.lang !== "ja";
     h +=
       '<section class="tcard scq"><div class="dxlh"><span class="lbl">質問</span>' +
-      (s.items.some((it) => it.qe)
+      '<span class="scbt">' +
+      (s.items.some((it) => it.qe) && S.dx.scm !== "score"
         ? '<button type="button" class="btn sm" data-t="sc-lang" aria-pressed="' +
           en +
           '">原文も表示</button>'
         : "") +
+      '<button type="button" class="btn sm" data-t="sc-mode" aria-pressed="' +
+      (S.dx.scm === "score") +
+      '">点数だけ入力</button></span>' +
       "</div>" +
-      (s.stem
+      (S.dx.scm === "score"
+        ? '<p class="note">採点モード：質問文は出しません。' +
+          (scTr(s) === "official" ? "" : "正式な質問紙（検証済みの日本語版など、利用条件を満たすもの）で実施し、") +
+          "各項目の点数だけを入力してください。</p>"
+        : "") +
+      (S.dx.scm !== "score" && s.stem
         ? '<p class="scst">' +
           esc(s.stem) +
           (en && s.steme ? '<span class="eo" lang="en">' + esc(s.steme) + "</span>" : "") +
@@ -10503,6 +10638,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     open: null,
     via: "",
     lang: lsGet("pu-dxlang", "ja"),
+    scm: lsGet("pu-scmode", ""),
     stack: [],
     scroll: 0,
     err: "",
@@ -11985,6 +12121,11 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       scOpen(v, null);
     } else if (t === "sc-back") {
       scBack();
+    } else if (t === "sc-mode") {
+      dxKeepScroll(() => {
+        S.dx.scm = S.dx.scm === "score" ? "" : "score";
+        lsSet("pu-scmode", S.dx.scm);
+      });
     } else if (t === "sc-lang") {
       dxKeepScroll(() => {
         S.dx.lang = S.dx.lang === "ja" ? "both" : "ja";
