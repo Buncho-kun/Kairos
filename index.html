@@ -2948,6 +2948,11 @@ textarea {
 .rn-b.none { color:var(--ok); box-shadow:inset 0 0 0 1px var(--ok); }
 .rn-q { display:block; font-style:normal; font-weight:500; font-size:10.5px; color:var(--sub); }
 .rn-r p { margin:0; font-size:calc(13.5px * var(--fs)); line-height:1.65; }
+.rn-bs { margin:6px 0 0 !important; font-size:calc(12px * var(--fs)) !important; color:var(--sub); }
+.rn-xn { margin:-2px 0 8px; padding:8px 12px; border:1px dashed var(--rule); border-radius:10px; font-size:calc(13px * var(--fs)); line-height:1.6; }
+.rn-xn b { display:block; font-size:calc(12px * var(--fs)); color:var(--sub); font-weight:600; margin-bottom:2px; }
+.rn-xn p { margin:0; }
+.notice.warn { box-shadow: inset 3px 0 0 var(--caution); color: var(--ink); margin: 0 0 10px; padding: 12px 14px; }
 .tseg select { width:100%; border:0; border-radius:7px; padding:8px 28px 8px 10px; font-size:15px; font-weight:700; color:var(--ink); background:var(--sheet) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center; -webkit-appearance:none; appearance:none; box-shadow:0 1px 3px rgba(20,30,50,.14); text-align:center; text-align-last:center; }
 .tseg button.tnav { font-size:18px; padding:4px 0; color:var(--sub); }
 .tseg .tpos { grid-column:1 / -1; text-align:center; font-size:11px; color:var(--sub); padding-top:2px; }
@@ -8454,7 +8459,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         id: x.id,
         n: x.n,
         c: x.c,
-        r: arr(x.r).map((y) => [y.lo, y.hi, y.lv, y.t]),
+        r: arr(x.r).map((y) => [y.lo, y.hi, y.lv, y.t, y.lop || ">=", y.hop || "<", y.x || "", !!y.nb, y.lbl || "", y.bs || ""]),
       }));
     }
   }
@@ -8514,12 +8519,30 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     else if (cut) h += ITAG.replace("解釈", "区切りは目安");
     return h;
   }
-  function rnRange(r) {
+  /* r = [lo, hi, lv, text, lop(">="|">"), hop("<"|"<="), clinical note, numeric cut not in label, label's own wording, basis] */
+  const RN_EPS = 1e-9;
+  function rnIn(r, v) {
     const lo = r[0],
       hi = r[1],
-      L = lo > 0 ? fmtN(Math.floor(lo), 0) + (lo % 1 ? "超" : "") : "",
-      H = hi < 200 ? fmtN(Math.floor(hi), 0) + (hi % 1 ? "以下" : "未満") : "";
-    return L && H ? L + "〜" + H : L ? L + "以上" : H;
+      lop = r[4] || ">=",
+      hop = r[5] || "<";
+    const okLo = lo <= 0 && lop === ">=" ? true : lop === ">" ? v > lo + RN_EPS : v >= lo - RN_EPS;
+    const okHi = hop === "<=" ? v <= hi + RN_EPS : v < hi - RN_EPS;
+    return okLo && okHi;
+  }
+  function rnRange(r) {
+    if (r[8]) return r[8];
+    const lo = r[0],
+      hi = r[1],
+      lop = r[4] || ">=",
+      hop = r[5] || "<",
+      L = lo > 0 ? fmtN(lo, 2) + (lop === ">" ? "超" : "以上") : "",
+      H = hi < 200 ? fmtN(hi, 2) + (hop === "<=" ? "以下" : "未満") : "";
+    return L && H ? L + "〜" + H : L || H;
+  }
+  function rnBasis(r) {
+    const u = r[9] || "CCr";
+    return u + " " + rnRange(r) + (r[7] ? "（区切りは目安。添付文書に数値の基準はない）" : u === "CCr" ? "（添付文書の基準）" : "（添付文書の基準は" + u + "）");
   }
   function renalListHTML() {
     const G = [];
@@ -8561,7 +8584,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
                       RLV[r[2]] +
                       "</span></div><p>" +
                       t +
-                      "</p></div>"
+                      "</p>" +
+                      (r[6] ? '<div class="rn-xn"><b>臨床的な解釈（添付文書の外）</b><p>' + esc(r[6]) + "</p></div>" : "") +
+                      "</div>"
                     );
                   })
                   .join("") +
@@ -8581,12 +8606,77 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       c = num(C.cr),
       h = num(C.ht),
       f = C.sex === "f";
-    if (!(a >= 18 && a < 130 && w > 0 && c > 0)) return null;
+    const V = ccrCheck(C);
+    if (V.err.length) return null;
     const cu = C.round && c < 0.6 ? 0.6 : c;
     const ccr = (((140 - a) * w) / (72 * cu)) * (f ? 0.85 : 1);
     const egfr = 194 * Math.pow(c, -1.094) * Math.pow(a, -0.287) * (f ? 0.739 : 1);
     const bsa = h > 0 ? 0.007184 * Math.pow(w, 0.425) * Math.pow(h, 0.725) : null;
-    return { ccr, egfr, bsa, egfrInd: bsa ? (egfr * bsa) / 1.73 : null, cu, rounded: cu !== c };
+    return { ccr, egfr, bsa, egfrInd: bsa ? (egfr * bsa) / 1.73 : null, cu, rounded: cu !== c, warn: V.warn };
+  }
+  /* 入力の検証：err は計算しない、warn は計算するが確認を促す */
+  function ccrCheck(C) {
+    const err = [],
+      warn = [],
+      raw = (k) => String(C[k] == null ? "" : C[k]).trim();
+    const val = (k, lab) => {
+      const s0 = raw(k);
+      if (!s0) return null;
+      const v = num(s0);
+      if (!isFinite(v) || !/^[0-9０-９.．,，\s]+$/.test(s0)) {
+        err.push(lab + "が数値として読めません");
+        return NaN;
+      }
+      return v;
+    };
+    const a = val("age", "年齢"),
+      w = val("wt", "体重"),
+      c = val("cr", "血清Cr"),
+      h = val("ht", "身長");
+    if (a == null || w == null || c == null) {
+      if (!err.length) err.push("");
+      return { err, warn };
+    }
+    if (isFinite(a)) {
+      if (a < 18) err.push("Cockcroft-Gault式は18歳以上が対象です（小児は別の式を使います）");
+      else if (a > 120) err.push("年齢が範囲外です（120歳まで）");
+      else if (a > 100) warn.push("年齢 " + fmtN(a, 1) + " 歳：入力を確認してください");
+    }
+    if (isFinite(w)) {
+      if (w <= 0 || w > 400) err.push("体重が範囲外です（0より大きく400 kg以下）");
+      else if (w < 25 || w > 200) warn.push("体重 " + fmtN(w, 1) + " kg：極端な値です。単位（kg）と入力を確認してください" + (w > 200 ? "。高度肥満では実体重のCCrは過大になります" : ""));
+    }
+    if (isFinite(c)) {
+      if (c <= 0) err.push("血清Crは0より大きい値を入れてください");
+      else if (c > 30) err.push("血清Cr " + fmtN(c, 2) + " は mg/dL としてあり得ない値です。µmol/L で入力していないか確認してください（mg/dL ＝ µmol/L ÷ 88.4）");
+      else if (c > 10) warn.push("血清Cr " + fmtN(c, 2) + " mg/dL：非常に高い値です。単位と小数点の位置を確認してください。透析中・急性腎障害では推算式は使えません");
+      else if (c < 0.2) warn.push("血清Cr " + fmtN(c, 2) + " mg/dL：非常に低い値です。小数点の位置を確認してください");
+    }
+    if (h != null && isFinite(h) && (h < 100 || h > 230)) warn.push("身長 " + fmtN(h, 1) + " cm：範囲外の値です（体表面積の計算に使います）");
+    return { err, warn };
+  }
+  /* 表示：境界付近では桁を増やし、閾値との関係を明示する */
+  window.KX_T = Object.assign(window.KX_T || {}, { rnIn: (r, v) => rnIn(r, v), renal: () => RENAL, ccrCheck: (c) => ccrCheck(c) });
+  function ccrShow(v) {
+    let d = 1,
+      t = fmtN(v, d);
+    const ths = [];
+    RENAL.forEach((x) => x.r.forEach((r) => ths.push(r[0], r[1])));
+    while (d < 3 && ths.some((th) => th > 0 && Math.abs(v - th) > RN_EPS && Number(t.replace(/,/g, "")) === th)) {
+      d++;
+      t = fmtN(v, d);
+    }
+    return t;
+  }
+  function ccrNear(v) {
+    const ths = new Set();
+    RENAL.forEach((x) => x.r.forEach((r) => (r[2] === "ci" || r[2] === "dose") && [r[0], r[1]].forEach((th) => th > 0 && th < 200 && ths.add(th))));
+    return [...ths].filter((th) => Math.abs(v - th) <= Math.max(2, th * 0.05)).sort((p, q) => Math.abs(v - p) - Math.abs(v - q));
+  }
+  function fmtE(e) {
+    let t = fmtN(e, 1);
+    if ([90, 60, 45, 30, 15].some((th) => Math.abs(e - th) > 1e-9 && Number(t) === th)) t = fmtN(e, 2);
+    return t;
   }
   function gStage(e) {
     return e >= 90
@@ -8605,8 +8695,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const hit = [],
       ok = [];
     RENAL.forEach((d) => {
-      const r = d.r.find((x) => ccr >= x[0] && ccr < x[1]);
-      if (r) hit.push({ d, lv: r[2], t: r[3] });
+      const r = d.r.find((x) => rnIn(x, ccr));
+      if (r) hit.push({ d, lv: r[2], t: r[3], r });
       else ok.push(d);
     });
     hit.sort((a, b) => RLVR[a.lv] - RLVR[b.lv]);
@@ -8675,9 +8765,13 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (!out) return;
     const R = ccrCalc();
     if (!R) {
-      out.className = "tot";
+      const V = ccrCheck(S.ccr),
+        msg = V.err.filter(Boolean);
+      out.className = "tot" + (msg.length ? " bad" : "");
       out.innerHTML =
-        '<span class="k">クレアチニン・クリアランス（Cockcroft-Gault）</span><span class="v">—<small> mL/min</small></span><span class="s">年齢（18歳以上）・体重・血清Crを入れてください。</span>';
+        '<span class="k">クレアチニン・クリアランス（Cockcroft-Gault）</span><span class="v">—<small> mL/min</small></span><span class="s">' +
+        (msg.length ? "計算していません：" + msg.map(esc).join("。") : "年齢（18歳以上）・体重・血清Crを入れてください。") +
+        "</span>";
       dr.innerHTML = "";
       return;
     }
@@ -8685,22 +8779,31 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     out.className = "tot" + (ccr < 30 ? " bad" : ccr < 60 ? " warn" : "");
     out.innerHTML =
       '<span class="k">クレアチニン・クリアランス（Cockcroft-Gault）</span><span class="v">' +
-      fmtN(ccr, 0) +
+      ccrShow(ccr) +
       "<small> mL/min</small></span>" +
       '<span class="s">eGFR ' +
-      fmtN(R.egfr, 0) +
+      fmtE(R.egfr) +
       " mL/min/1.73m²（" +
       gStage(R.egfr) +
       "）" +
-      (R.egfrInd ? "・体表面積で補正しないeGFR " + fmtN(R.egfrInd, 0) + " mL/min" : "") +
+      (R.egfrInd ? "・体表面積で補正しないeGFR " + fmtN(R.egfrInd, 1) + " mL/min" : "") +
       (R.rounded ? "・CCrはCr 0.6で計算" : "") +
       "</span>";
     const F = renalFind(ccr);
     let h = "";
+    if (R.warn.length) h += '<div class="notice warn">' + R.warn.map(esc).join("<br>") + "</div>";
+    const near = ccrNear(ccr);
+    if (near.length)
+      h +=
+        '<div class="notice warn">CCr ' +
+        ccrShow(ccr) +
+        " は、禁忌・用量調整の境界（" +
+        near.map((th) => "CCr " + fmtN(th, 2) + "：今回の値は" + (ccr < th - RN_EPS ? fmtN(th, 2) + "未満" : ccr > th + RN_EPS ? fmtN(th, 2) + "を超える" : "ちょうど" + fmtN(th, 2))).join("、") +
+        "）に近い値です。入力値と腎機能の推移（前回値・脱水・急性腎障害）を確認してください。</div>";
     if (F.hit.length)
       h +=
         '<div class="lbl" style="margin:2px 2px 0">この腎機能（CCr ' +
-        fmtN(ccr, 0) +
+        ccrShow(ccr) +
         '）で注意が必要な薬</div><div class="fds">' +
         F.hit
           .map(
@@ -8708,14 +8811,19 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
               '<div class="fd ' +
               RCLS[x.lv] +
               '"><div class="h"><span class="lv">' +
-              RLV[x.lv] +
+              (x.lv === "ci" ? "添付文書上の禁忌" : RLV[x.lv]) +
               '</span><span class="tg">' +
               esc(x.d.c) +
               '</span></div><div class="tt">' +
               esc(x.d.n) +
               "</div><p>" +
               rnText(x.t) +
-              "</p></div>",
+              '</p><p class="rn-bs">判定に使った区分：' +
+              esc(rnBasis(x.r)) +
+              "</p></div>" +
+              (x.r[6]
+                ? '<div class="rn-xn"><b>臨床的な解釈（添付文書の外・要約者の整理）</b><p>' + esc(x.r[6]) + "</p></div>"
+                : ""),
           )
           .join("") +
         "</div>";
@@ -8750,20 +8858,26 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         C.cr +
         " mg/dL）",
       "- **CCr（Cockcroft-Gault） " +
-        fmtN(R.ccr, 0) +
+        ccrShow(R.ccr) +
         " mL/min**" +
         (R.rounded ? "（Cr 0.6で計算）" : ""),
       "- eGFR " +
-        fmtN(R.egfr, 0) +
+        fmtE(R.egfr) +
         " mL/min/1.73m²（" +
         gStage(R.egfr) +
         "）" +
-        (R.egfrInd ? "、体表面積で補正しないeGFR " + fmtN(R.egfrInd, 0) + " mL/min" : ""),
+        (R.egfrInd ? "、体表面積で補正しないeGFR " + fmtN(R.egfrInd, 1) + " mL/min" : ""),
     ];
+    R.warn.forEach((w) => L.push("- 入力の確認：" + w));
+    const near = ccrNear(R.ccr);
+    if (near.length) L.push("- 境界値に近い（" + near.map((th) => "CCr " + fmtN(th, 2)).join("、") + "）。入力値と腎機能の推移を確認");
     const F = renalFind(R.ccr);
     if (F.hit.length) {
       L.push("", "### 注意が必要な薬");
-      F.hit.forEach((x) => L.push("- 【" + RLV[x.lv] + "】" + x.d.n + "：" + x.t));
+      F.hit.forEach((x) => {
+        L.push("- 【" + (x.lv === "ci" ? "添付文書上の禁忌" : RLV[x.lv]) + "】" + x.d.n + "：" + x.t + "［区分：" + rnBasis(x.r) + "］");
+        if (x.r[6]) L.push("  - 臨床的な解釈（添付文書の外）：" + x.r[6]);
+      });
     }
     L.push("", "> 添付文書の腎機能の基準に基づく。最新の添付文書で確認すること。");
     return L.join("\n");
