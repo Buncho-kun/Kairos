@@ -7464,11 +7464,40 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   function toKata(s) {
     return String(s || "")
+      .normalize("NFKC")
       .toLowerCase()
       .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))
       .replace(/[\s・／/（）()ー-]/g, "");
   }
   const jaSort = (a, b) => String(a).localeCompare(String(b), "ja");
+  /* 薬の名前の表記揺れ：規格・剤形・メーカー名・塩の名前を外し、略称を一般名にする（徐放・持効性などの区別は残す） */
+  const DRUG_AB = {
+    LI: "リチウム", VPA: "バルプロ酸", CBZ: "カルバマゼピン", LTG: "ラモトリギン", QTP: "クエチアピン", OLZ: "オランザピン",
+    RIS: "リスペリドン", RPD: "リスペリドン", ARP: "アリピプラゾール", APZ: "アリピプラゾール", ARI: "アリピプラゾール",
+    BRX: "ブレクスピプラゾール", PAL: "パリペリドン", LUR: "ルラシドン", ASE: "アセナピン", ASN: "アセナピン", BNS: "ブロナンセリン",
+    CLZ: "クロザピン", CZP: "クロザピン", HPD: "ハロペリドール", HAL: "ハロペリドール", CPZ: "クロルプロマジン", LPZ: "レボメプロマジン",
+    SUL: "スルピリド", PER: "ペロスピロン", ESC: "エスシタロプラム", SER: "セルトラリン", SRT: "セルトラリン", PRX: "パロキセチン",
+    PAR: "パロキセチン", FLV: "フルボキサミン", MIR: "ミルタザピン", DUL: "デュロキセチン", VEN: "ベンラファキシン", VOR: "ボルチオキセチン",
+    TRZ: "トラゾドン", MPH: "メチルフェニデート", ATX: "アトモキセチン", GXR: "グアンファシン", LDX: "リスデキサンフェタミン",
+    DPZ: "ドネペジル", MEM: "メマンチン", GAL: "ガランタミン", RIV: "リバスチグミン", ZPC: "ゾピクロン", ESZ: "エスゾピクロン",
+    ZOL: "ゾルピデム", LEM: "レンボレキサント", SUV: "スボレキサント", DZP: "ジアゼパム", LZP: "ロラゼパム", ALP: "アルプラゾラム",
+    ETZ: "エチゾラム", CNZ: "クロナゼパム", FNZ: "フルニトラゼパム", LEV: "レベチラセタム", PB: "フェノバルビタール", PHT: "フェニトイン",
+    TPM: "トピラマート", ZNS: "ゾニサミド", LCM: "ラコサミド", CLB: "クロバザム", GBP: "ガバペンチン", PGB: "プレガバリン",
+  };
+  function drugClean(raw) {
+    let q = String(raw || "").normalize("NFKC").trim();
+    const ab = q.toUpperCase().replace(/[\s.]/g, "");
+    if (DRUG_AB[ab]) return DRUG_AB[ab];
+    q = q
+      .replace(/「[^」]*」|"[^"]*"/g, " ")
+      .replace(/\d+(?:\.\d+)?\s*(?:mg|μg|µg|mcg|g|ml|%|単位|mEq)(?:\/(?:日|回|kg|ml))?/gi, " ")
+      .replace(/\s+/g, "")
+      .replace(/(?:口腔内崩壊錠|od錠|フィルムコーティング錠|腸溶錠|錠|カプセル|細粒|顆粒|散|ドライシロップ|シロップ|内用液|内服液|注射液|注射用|静注液|静注|筋注|点滴静注|注|テープ|貼付剤)$/i, "")
+      .replace(/(?:od)$/i, "");
+    const sb = q.replace(/(?:塩酸塩|臭化水素酸塩|マレイン酸塩|フマル酸塩|酒石酸塩|メシル酸塩|ベシル酸塩|コハク酸塩|クエン酸塩|硫酸塩|パルミチン酸エステル)?(?:水和物)?$/, "");
+    return sb.length >= 2 ? sb : q;
+  }
+  const drugQ = (raw) => toKata(drugClean(raw));
   async function copyText(text, btn) {
     try {
       await navigator.clipboard.writeText(text);
@@ -8318,7 +8347,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   function ixSuggest() {
     const el = $("ix-sug");
     if (!el) return;
-    const q = toKata(S.ix.q);
+    const q = drugQ(S.ix.q);
     if (!q) {
       el.innerHTML = "";
       return;
@@ -11258,12 +11287,13 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   function rxListHTML() {
     if (!TD.rx) return "";
     const all = rxAll();
-    const q = toKata(String(S.rx.q || "").trim());
+    const q = drugQ(S.rx.q);
     const okC = (x) => S.rx.c === "all" || String(x.cls).indexOf(S.rx.c) >= 0;
     let xs;
     if (q) {
       xs = all.filter((x) => okC(x) && x.key.indexOf(q) >= 0);
-      const rk = (x) => (x.nk.indexOf(q) === 0 || toKata(x.b).indexOf(q) === 0 ? 0 : x.nk.indexOf(q) >= 0 ? 1 : 2) * 2 + (x.mono ? 0 : 1);
+      const exact = (x) => toKata(rxBase(x.g)) === q || String(x.b || "").split(/[、,]/).some((t) => toKata(t) === q);
+      const rk = (x) => (exact(x) ? 0 : x.nk.indexOf(q) === 0 || toKata(x.b).indexOf(q) === 0 ? 1 : x.nk.indexOf(q) >= 0 ? 2 : 3) * 2 + (x.mono ? 0 : 1);
       xs.sort((a, b) => rk(a) - rk(b) || jaSort(a.g, b.g));
       if (!xs.length) return '<p class="note">見つかりませんでした。商品名か一般名の一部で探してください（ひらがな可）。</p>';
       return '<p class="note">' + xs.length + "件</p>" + xs.slice(0, 40).map(rxCardHTML).join("") + (xs.length > 40 ? '<p class="note">ほか ' + (xs.length - 40) + " 件。名前を詳しく入れると絞り込めます。</p>" : "");
@@ -12446,8 +12476,12 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       if (hit)
         push("manual", Object.assign(hit, { id: m.id, t: m.title || m.label, sub: m.summary }));
     });
+    const dw = gsWords(drugClean(q));
     gsDrugs().forEach((d) => {
-      const hit = gsMatch(d.n + " " + d.b + (d.kb || ""), [], words);
+      const nm = d.n + " " + d.b + (d.kb || "");
+      const ex = toKata(d.n) === drugQ(q) || String(d.kb || "").split(" ").some((t) => t && toKata(t) === drugQ(q));
+      let hit = gsMatch(nm, [], words) || (dw.length && dw.join(" ") !== words.join(" ") ? gsMatch(nm, [], dw) : null);
+      if (hit && ex) hit.score = (hit.score || 0) + 500;
       if (hit) push("drug", Object.assign(hit, { d, t: d.n, sub: d.b, score: (hit.score || 0) + (d.rx ? 1 : 0) }));
     });
     S.branches.forEach((b) => {
