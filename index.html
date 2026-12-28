@@ -287,6 +287,12 @@ h1 {
   white-space: nowrap;
   line-height: 1.3;
 }
+.hoff { list-style: none; margin: 0; padding: 0; }
+.hoff li { padding: 6px 0; border-top: 1px solid var(--rule); }
+.hoff li:first-child { border-top: 0; }
+.hoff label { display: flex; gap: 8px; align-items: flex-start; font-size: calc(14px * var(--fs)); line-height: 1.55; }
+.hoff input { margin-top: 4px; flex: none; }
+.mlink { border: 0; padding: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .ptbtn {
   margin-left: auto;
   align-self: center;
@@ -6000,9 +6006,52 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   function getManual(id) {
     return S.manuals.find((x) => x.id === id);
   }
+  /* 日本の祝日（振替休日・国民の休日を含む。1980〜2099年の春分・秋分の近似式） */
+  function jpHoliday(d) {
+    const y = d.getFullYear();
+    const key = (dt) => dt.getMonth() + 1 + "/" + dt.getDate();
+    const nthMon = (m, n) => {
+      const f = new Date(y, m - 1, 1).getDay();
+      return new Date(y, m - 1, 1 + ((8 - f) % 7) + (n - 1) * 7);
+    };
+    const base = (dt) => {
+      const yy = dt.getFullYear(),
+        k = key(dt);
+      const fixed = ["1/1", "2/11", "2/23", "4/29", "5/3", "5/4", "5/5", "8/11", "11/3", "11/23"];
+      if (fixed.includes(k)) return true;
+      const t = yy - 1980;
+      if (k === "3/" + Math.floor(20.8431 + 0.242194 * t - Math.floor(t / 4))) return true;
+      if (k === "9/" + Math.floor(23.2488 + 0.242194 * t - Math.floor(t / 4))) return true;
+      if (yy === y) return [nthMon(1, 2), nthMon(7, 3), nthMon(9, 3), nthMon(10, 2)].some((x) => key(x) === k);
+      return false;
+    };
+    if (base(d)) return true;
+    // 振替休日：日曜の祝日のあと、最初の祝日でない日
+    for (let i = 1; i <= 3; i++) {
+      const p = new Date(y, d.getMonth(), d.getDate() - i);
+      if (!base(p)) break;
+      if (p.getDay() === 0) return d.getDay() !== 0;
+    }
+    // 国民の休日：前後が祝日の平日
+    const pr = new Date(y, d.getMonth(), d.getDate() - 1),
+      nx = new Date(y, d.getMonth(), d.getDate() + 1);
+    return d.getDay() !== 0 && base(pr) && base(nx);
+  }
+  window.KX_T = Object.assign(window.KX_T || {}, { jpHoliday: (y, m, d) => jpHoliday(new Date(y, m - 1, d)) });
+  function nightCfg() {
+    const n = (k, d) => {
+      const v = parseInt(lsGet(k, String(d)), 10);
+      return v >= 0 && v <= 23 ? v : d;
+    };
+    return { st: n("pu-night-st", 17), en: n("pu-night-en", 9), we: lsGet("pu-night-we", "0") === "1" };
+  }
   function defaultMode() {
-    const h = new Date().getHours();
-    return h < 9 || h >= 17 ? "night" : "day";
+    const d = new Date(),
+      h = d.getHours(),
+      c = nightCfg();
+    if (c.we && (d.getDay() === 0 || d.getDay() === 6 || jpHoliday(d))) return "night";
+    const night = c.st > c.en ? h >= c.st || h < c.en : h >= c.st && h < c.en;
+    return night ? "night" : "day";
   }
   function curMode() {
     return S.mmode || defaultMode();
@@ -6061,7 +6110,12 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     let h =
       '<p class="hint">押すと<strong>' +
       esc(mode === "night" ? "夜間（採血・画像なし）" : "日中（検査あり）") +
-      "</strong>の対応が開きます。17〜9時は自動で夜間になります。</p>";
+      "</strong>の対応が開きます。" +
+      (() => {
+        const c = nightCfg();
+        return c.st + "〜" + c.en + "時" + (c.we ? "と土日祝" : "") + "は自動で夜間になります（設定で変更。上の切替でいつでも手動で変えられます）。";
+      })() +
+      "</p>";
     h += '<div class="mstack">';
     common.forEach((m) => {
       h += btn(m, "common");
@@ -6281,6 +6335,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (mainList.length)
       jumps.push(["main", modes ? (mode === "night" ? "夜間の対応" : "日中の対応") : "対応"]);
     if (!m.commonFirst && hasCommon) jumps.push(["common", m.commonLabel || "服薬中の注意"]);
+    jumps.push(["handoff", "搬送時に伝えること"]);
+    jumps.push(["memo", "院内メモ"]);
     jumps.push(["src", "出典"]);
     if (jumps.length > 2)
       h +=
@@ -6320,6 +6376,28 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     } else if (mainList.length)
       h += '<div class="mblock" id="j-main">' + secBlocks(mainList) + "</div>";
     if (!m.commonFirst) h += commonH;
+    h +=
+      '<div class="mblock" id="j-handoff"><div class="folds">' +
+      fold(
+        "d:handoff",
+        "搬送先に伝えること（チェックリスト）",
+        "一般的な申し送り項目",
+        '<ul class="hoff">' +
+          [
+            "年齢・性別・体重、精神科の診断、入院形態（任意・医療保護など）と行動制限の有無",
+            "何が・いつから起きたか（発見時刻、最後に普段どおりだった時刻）と経過",
+            "バイタル（意識・血圧・脈拍・呼吸数・SpO2・体温）とその推移",
+            "服用中の薬すべて（向精神薬を含む）、用量、最後に飲んだ時刻。過量服薬なら薬名・量・時刻と残薬",
+            "アレルギー、既往歴、身体合併症、直近の検査値（あれば）",
+            "院内で行った処置と、その反応",
+            "本人・家族への説明の状況、家族の連絡先、主治医・病棟の連絡先",
+            "持たせる書類：紹介状、薬剤情報（お薬手帳）、心電図など",
+          ]
+            .map((t, i) => '<li><label><input type="checkbox" data-hoff="' + i + '">' + esc(t) + "</label></li>")
+            .join("") +
+          '</ul><p class="note">本アプリで整理した一般的な申し送りの項目です（チェックは保存しません）。この項目に特有の伝える内容は、本文の「搬送するとき」も確認してください。</p>',
+      ) +
+      "</div></div>";
     const src = arr(m.sources).filter((x) => x && x.label);
     h += '<div class="mblock" id="j-src"><h3 class="mhd">出典と更新</h3><div class="folds">';
     if (src.length)
@@ -6368,6 +6446,14 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
           "</ul></div>",
       );
     h += "</div></div>";
+    // 本文の「○○」がほかの身体対応の名前なら、押して開けるようにする
+    S.manuals.forEach((o) => {
+      if (o.id === m.id) return;
+      [o.label, o.title].filter(Boolean).forEach((lab) => {
+        const e = "「" + esc(lab) + "」";
+        if (h.indexOf(e) >= 0) h = h.split(e).join('「<button type="button" class="mlink" data-mlink="' + esc(o.id) + '">' + esc(lab) + "</button>」");
+      });
+    });
     $("sheet-body").innerHTML = h;
     if (hasCalc) calcUpdate();
     $("sheet-end").innerHTML =
@@ -6378,8 +6464,27 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     setTools("manual");
   }
   $("sheet-body").addEventListener("click", (e) => {
+    const ml = e.target.closest("[data-mlink]");
+    if (ml) {
+      openManual(ml.dataset.mlink);
+      return;
+    }
     const j = e.target.closest("[data-jump]");
     if (!j) return;
+    if (j.dataset.jump === "memo") {
+      const mm = $("memo");
+      if (mm && !mm.hidden) {
+        mm.open = true;
+        mm.scrollIntoView({ block: "start" });
+        const ta = $("memo-text");
+        if (ta) setTimeout(() => ta.focus(), 50);
+      }
+      return;
+    }
+    if (j.dataset.jump === "handoff") {
+      const f = document.querySelector('[data-fold="d:handoff"]');
+      if (f) f.open = true;
+    }
     const el = $("j-" + j.dataset.jump);
     if (el)
       el.scrollIntoView({
@@ -7257,6 +7362,12 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
           "</button>",
       ).join("") +
       "</div></div></section>";
+    const nc = nightCfg(),
+      hopt = (v) => Array.from({ length: 24 }, (_, i) => '<option value="' + i + '"' + (i === v ? " selected" : "") + ">" + i + "時</option>").join("");
+    h +=
+      '<section class="panel"><h2>身体対応の夜間モード</h2><div class="pb"><p class="note">夜間（採血・画像なし）を自動で開く時間帯。施設の検査体制に合わせてください。身体対応の画面上部でいつでも手動で切り替えられます。</p>' +
+      '<div class="r2"><label class="fl">開始<select class="tsel" id="night-st">' + hopt(nc.st) + '</select></label><label class="fl">終了<select class="tsel" id="night-en">' + hopt(nc.en) + "</select></label></div>" +
+      '<label class="frow ck"><input type="checkbox" id="night-we"' + (nc.we ? " checked" : "") + ">土日・祝日は終日夜間にする</label></div></section>";
     const lay = lsGet("pu-layout", "auto");
     h +=
       '<section class="panel"><h2>画面の幅（PC・タブレット）</h2><div class="pb"><div class="pills" role="group" aria-label="画面の幅">' +
@@ -7454,6 +7565,12 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         document.querySelectorAll("[data-layout-set]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       }),
     );
+    [["night-st", "pu-night-st"], ["night-en", "pu-night-en"]].forEach(([id, k]) => {
+      const el = $(id);
+      if (el) el.addEventListener("change", () => lsSet(k, el.value));
+    });
+    const nw = $("night-we");
+    if (nw) nw.addEventListener("change", () => lsSet("pu-night-we", nw.checked ? "1" : "0"));
     const ss = $("start-sel");
     if (ss) ss.addEventListener("change", () => lsSet("pu-start", ss.value));
     document.querySelectorAll("[data-tooloff]").forEach((b) =>
