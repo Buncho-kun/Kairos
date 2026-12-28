@@ -208,6 +208,28 @@ button {
   margin: 0 auto;
   padding: 0 16px;
 }
+/* ワイド表示（PC・タブレット）：本文を広げ、詳細は右側に並べる */
+html[data-layout="wide"] .wrap,
+html[data-layout="wide"] .bnav .in {
+  max-width: 1180px;
+}
+html[data-layout="wide"] .tool {
+  max-width: 920px;
+  margin-left: auto;
+  margin-right: auto;
+}
+html[data-layout="wide"] .sheet {
+  left: max(50%, calc(100% - 820px));
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+  border-left: 1px solid var(--rule);
+}
+html[data-layout="wide"]:has(#sheet:not([hidden])) #main,
+html[data-layout="wide"]:has(#sheet:not([hidden])) .top .wrap,
+html[data-layout="wide"]:has(#sheet:not([hidden])) .bnav .in {
+  max-width: none;
+  margin-left: 0;
+  margin-right: min(50%, 820px);
+}
 svg.i {
   width: 20px;
   height: 20px;
@@ -3061,7 +3083,13 @@ textarea {
 .gtoc-b span { font-size:.8em; opacity:.7; white-space:nowrap; }
 .ttoc { display:grid; grid-template-columns:1fr; gap:8px; margin:10px 0 14px; }
 @media (min-width:640px) { .ttoc { grid-template-columns:1fr 1fr; } }
-.ttoc-b { display:block; text-align:left; font:inherit; padding:12px 13px; border:1px solid var(--rule); border-radius:8px; background:var(--press); color:inherit; cursor:pointer; }
+.ttoc-b { display:block; width:100%; height:100%; text-align:left; font:inherit; padding:12px 40px 12px 13px; border:1px solid var(--rule); border-radius:8px; background:var(--press); color:inherit; cursor:pointer; }
+.ttoc-c { position:relative; }
+.ttoc-p { position:absolute; top:6px; right:6px; width:30px; height:30px; border:0; background:none; color:var(--gold); font-size:17px; cursor:pointer; }
+.ttoc-h { margin:12px 2px 0; font-size:12.5px; font-weight:700; color:var(--sub); }
+.ttoc-rs { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 4px; }
+.ttoc-r { font:inherit; font-size:13px; padding:5px 12px; border-radius:999px; border:1px solid var(--rule); background:var(--sheet); color:var(--accent); cursor:pointer; }
+@media (min-width:900px) { .ttoc { grid-template-columns:1fr 1fr 1fr; } }
 .ttoc-b b { display:block; font-weight:700; font-size:1em; }
 .ttoc-b span { display:block; margin-top:2px; font-size:.84em; line-height:1.5; opacity:.75; }
 .gnav-h { text-align:center; margin:2px 0 6px; }
@@ -3524,7 +3552,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
 .kx-fb p{margin:4px 0 6px;white-space:pre-wrap}
 .kx-fb-del{font:inherit;font-size:.8em;padding:3px 10px;border-radius:999px;border:1px solid var(--rule);background:transparent;color:inherit}
 </style>
-<script src="kx.js?v=9"></script>
+<script src="kx.js?v=10"></script>
 <script src="push-config.js?v=2"></script>
 <script src="push.js?v=2"></script>
 
@@ -4174,6 +4202,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   function go(tab) {
     S.tab = tab;
+    if (tab !== "info") lsSet("pu-lasttab", tab);
     renderHeader();
     renderNav();
     renderMain();
@@ -5105,11 +5134,31 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     });
   } catch (e) {}
   document.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return; // 日本語の変換中は何もしない
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "") || (e.target && e.target.isContentEditable);
     if (e.key === "Escape") {
       if (!$("copybox").hidden) {
         $("copybox").hidden = true;
-      } else if (S.openId) closeItem();
-      else if (!$("gsearch").hidden) gsClose();
+      } else if (!$("gsearch").hidden) gsClose();
+      else if (S.openId) closeItem();
+      return;
+    }
+    const gsOn = !$("gsearch").hidden;
+    if (!gsOn && !typing && !e.altKey && ((e.key === "/" && !e.metaKey && !e.ctrlKey) || ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K")))) {
+      if (document.getElementById("kx-gate") && !document.getElementById("kx-gate").hidden && getComputedStyle(document.getElementById("kx-gate")).display !== "none") return;
+      e.preventDefault();
+      gsOpen();
+      return;
+    }
+    if (gsOn && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      const L = [$("gs-q")].concat([...$("gsearch").querySelectorAll("button[data-gs]")].filter((x) => x.offsetParent));
+      const i = L.indexOf(document.activeElement);
+      const j = e.key === "ArrowDown" ? Math.min(L.length - 1, i + 1) : Math.max(0, i - 1);
+      if (L[j]) {
+        e.preventDefault();
+        L[j].focus();
+        if (L[j].scrollIntoView) L[j].scrollIntoView({ block: "nearest" });
+      }
     }
   });
   function renderSheetBar() {
@@ -7206,6 +7255,21 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
           "</button>",
       ).join("") +
       "</div></div></section>";
+    const lay = lsGet("pu-layout", "auto");
+    h +=
+      '<section class="panel"><h2>画面の幅（PC・タブレット）</h2><div class="pb"><div class="pills" role="group" aria-label="画面の幅">' +
+      [["auto", "自動"], ["compact", "コンパクト"], ["wide", "ワイド"]]
+        .map(([v, l]) => '<button type="button" data-layout-set="' + v + '" aria-pressed="' + (lay === v) + '">' + l + "</button>")
+        .join("") +
+      '</div><p class="note">ワイドでは、論文や身体対応を開いたときに一覧を左、内容を右に並べます。電子カルテの横に細く置くときはコンパクトにしてください。PCでは「/」で横断検索、Escで閉じる、↑↓で候補を移動できます。</p></div></section>';
+    const stv = lsGet("pu-start", "feed");
+    h +=
+      '<section class="panel"><h2>起動時に開くページ</h2><div class="pb"><label class="sr" for="start-sel">起動時に開くページ</label><select id="start-sel" class="tsel">' +
+      [["feed", "新着"], ["branch", "分岐点"], ["guide", "ガイドライン"], ["manual", "身体対応"], ["toc", "ツールの目次"]]
+        .concat(TOOLS.map(([k, l]) => ["tool:" + k, "ツール：" + l]), [["last", "前回開いていた画面"]])
+        .map(([v, l]) => '<option value="' + v + '"' + (stv === v ? " selected" : "") + ">" + esc(l) + "</option>")
+        .join("") +
+      '</select><p class="note">「前回開いていた画面」でも、評価尺度の回答や計算の入力は復元しません。</p></div></section>';
     const off = toolsOff();
     h +=
       '<section class="panel"><h2>ツールの表示</h2><div class="pb"><p class="note">押してオフにしたツールは、ツールタブの一覧とスワイプから外れます。</p><div class="pills tl-pills" role="group" aria-label="表示するツール">' +
@@ -7381,6 +7445,15 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         renderMain();
       }),
     );
+    document.querySelectorAll("[data-layout-set]").forEach((b) =>
+      b.addEventListener("click", () => {
+        lsSet("pu-layout", b.dataset.layoutSet);
+        applyLayout();
+        document.querySelectorAll("[data-layout-set]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      }),
+    );
+    const ss = $("start-sel");
+    if (ss) ss.addEventListener("change", () => lsSet("pu-start", ss.value));
     document.querySelectorAll("[data-tooloff]").forEach((b) =>
       b.addEventListener("click", () => {
         const k = b.dataset.tooloff;
@@ -10812,7 +10885,29 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     return L.join("\n").replace(/\n{3,}/g, "\n\n");
   }
 
-  S.tool = "toc"; // ツールは毎回、目次から始める
+  S.tool = "toc"; // ツールは毎回、目次から始める（起動ページの設定で変えられる）
+  /* 起動ページ：pu-start = feed / branch / guide / manual / toc / tool:<id> / last。患者の入力は保存していないので復元されない */
+  (() => {
+    const st = lsGet("pu-start", "feed");
+    const tabs = ["feed", "branch", "guide", "manual"];
+    if (st === "last") {
+      const t = lsGet("pu-lasttab", "feed");
+      if (tabs.includes(t)) S.tab = t;
+      else if (t === "tools") {
+        S.tab = "tools";
+        const k = lsGet("pu-lasttool", "toc");
+        S.tool = TOOLS.some((x) => x[0] === k) || k === "cp" || k === "bz" ? k : "toc";
+      }
+    } else if (tabs.includes(st)) S.tab = st;
+    else if (st === "toc") S.tab = "tools";
+    else if (st.startsWith("tool:")) {
+      const k = st.slice(5);
+      if (TOOLS.some((x) => x[0] === k)) {
+        S.tab = "tools";
+        S.tool = k === "cv" ? (lsGet("pu-cv", "cp") === "bz" ? "bz" : "cp") : k;
+      }
+    }
+  })();
   S.cp = { rows: [{ d: "ris", mg: "", wk: "" }], tg: "olz", tot: 0, n: 0 };
   S.bz = { rows: [{ d: "eti", mg: "" }], tg: "dzp", filt: "all", sort: "t", tot: 0, n: 0 };
   S.ix = { sel: [], q: "", un: [] };
@@ -11648,14 +11743,66 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     kampo: "精神科で使う漢方薬の使いどころと、注意する生薬",
     ccr: "クレアチニンクリアランスの計算と、腎機能で量が変わる薬",
   };
+  const TOOL_GROUPS = [
+    ["薬剤関連", ["og", "ae", "cm", "preg", "kampo"]],
+    ["面接・検査関連", ["pt", "ps"]],
+  ];
+  const TOOL_PIN_DEF = ["rx", "ix", "cv", "sc", "dx", "ccr"];
+  function toolPins() {
+    try {
+      const a = JSON.parse(lsGet("pu-tpin", "null"));
+      return Array.isArray(a) ? a : TOOL_PIN_DEF.slice();
+    } catch (e) {
+      return TOOL_PIN_DEF.slice();
+    }
+  }
+  function toolRecent() {
+    try {
+      return JSON.parse(lsGet("pu-trecent", "[]")) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function toolTouch(k) {
+    if (!k || k === "toc") return;
+    const kk = k === "cp" || k === "bz" ? "cv" : k;
+    lsSet("pu-trecent", JSON.stringify([kk].concat(toolRecent().filter((x) => x !== kk)).slice(0, 4)));
+  }
   function toolTocHTML() {
-    return (
-      '<div class="tool"><p class="hint">使うツールを押してください。上の名前を押すか、左右にスワイプしても切り替わります。</p><div class="ttoc">' +
-      visTools()
-        .map(([k, l]) => '<button type="button" class="ttoc-b" data-tgo="' + k + '"><b>' + esc(l) + "</b><span>" + esc(TOOL_DESC[k] || "") + "</span></button>")
-        .join("") +
-      '</div><p class="hint">使わないツールは、設定の「ツールの表示」で外せます。</p></div>'
-    );
+    const vis = visTools(),
+      L = Object.fromEntries(vis),
+      pins = toolPins().filter((k) => L[k]),
+      rec = toolRecent().filter((k) => L[k]),
+      card = (k, pin) =>
+        '<div class="ttoc-c"><button type="button" class="ttoc-b" data-tgo="' +
+        k +
+        '"><b>' +
+        esc(L[k]) +
+        "</b><span>" +
+        esc(TOOL_DESC[k] || "") +
+        '</span></button><button type="button" class="ttoc-p" data-tpin="' +
+        k +
+        '" aria-pressed="' +
+        pins.includes(k) +
+        '" aria-label="' +
+        esc(L[k]) +
+        (pins.includes(k) ? "を「よく使う」から外す" : "を「よく使う」に固定") +
+        '">' +
+        (pins.includes(k) ? "★" : "☆") +
+        "</button></div>",
+      chip = (k) => '<button type="button" class="ttoc-r" data-tgo="' + k + '">' + esc(L[k]) + "</button>";
+    const used = new Set(pins);
+    let h = '<div class="tool"><p class="hint">使うツールを押してください。上の名前を押すか、左右にスワイプしても切り替わります。☆で「よく使う」に固定できます。</p>';
+    if (rec.length) h += '<div class="ttoc-h">最近使った</div><div class="ttoc-rs">' + rec.map(chip).join("") + "</div>";
+    if (pins.length) h += '<div class="ttoc-h">よく使う</div><div class="ttoc">' + pins.map((k) => card(k)).join("") + "</div>";
+    TOOL_GROUPS.forEach(([g, ks]) => {
+      const xs = ks.filter((k) => L[k] && !used.has(k));
+      xs.forEach((k) => used.add(k));
+      if (xs.length) h += '<div class="ttoc-h">' + esc(g) + '</div><div class="ttoc">' + xs.map((k) => card(k)).join("") + "</div>";
+    });
+    const rest = vis.map(([k]) => k).filter((k) => !used.has(k));
+    if (rest.length) h += '<div class="ttoc-h">その他</div><div class="ttoc">' + rest.map((k) => card(k)).join("") + "</div>";
+    return h + '<p class="hint">使わないツールは、設定の「ツールの表示」で外せます。</p></div>';
   }
   function toolsHTML() {
     if (S.tool === "toc") return toolTocHTML();
@@ -11846,6 +11993,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     return Math.max(0, visTools().findIndex((t) => t[0] === k));
   }
   function goTool(k, dir) {
+    toolTouch(k);
+    lsSet("pu-lasttool", k === "cv" ? (lsGet("pu-cv", "cp") === "bz" ? "bz" : "cp") : k);
     S.tool = k === "cv" ? (lsGet("pu-cv", "cp") === "bz" ? "bz" : "cp") : k;
     if (k !== "toc") lsSet("pu-tool", S.tool);
     renderHeader();
@@ -11864,6 +12013,14 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (b) stepTool(+b.dataset.tstep);
   });
   $("main").addEventListener("click", (e) => {
+    const pn = e.target.closest("[data-tpin]");
+    if (pn && S.tab === "tools") {
+      const k = pn.dataset.tpin,
+        a = toolPins();
+      lsSet("pu-tpin", JSON.stringify(a.includes(k) ? a.filter((x) => x !== k) : a.concat(k)));
+      renderTools();
+      return;
+    }
     const b = e.target.closest("[data-tgo]");
     if (b && S.tab === "tools") goTool(b.dataset.tgo, 0);
   });
@@ -12838,6 +12995,12 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     ["light", "ライト"],
     ["dark", "ダーク"],
   ];
+  function applyLayout() {
+    const v = lsGet("pu-layout", "auto"),
+      w = window.innerWidth >= 1100;
+    document.documentElement.dataset.layout = v === "wide" || (v === "auto" && w) ? "wide" : "compact";
+  }
+  window.addEventListener("resize", () => applyLayout());
   function applyTheme() {
     const r = document.documentElement;
     if (S.theme === "light" || S.theme === "dark") r.setAttribute("data-theme", S.theme);
@@ -12846,6 +13009,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   S.theme = lsGet("pu-theme", "auto");
   if (!THEMES.some((t) => t[0] === S.theme)) S.theme = "auto";
   applyTheme();
+  applyLayout();
   const ZOOMS = [
     ["1", "標準"],
     ["1.12", "大きめ"],

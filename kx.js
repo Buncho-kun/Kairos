@@ -239,7 +239,7 @@
       '<form><p class="kx-t">アクセスコードを入力してください</p>' +
       '<p class="kx-h">届いたコードを、ハイフン（-）ごとそのまま貼り付けてください。手で入力するときは、ハイフンはあってもなくてもかまいません。</p>' +
       (iosBrowser()
-        ? '<p class="kx-h">iPhone・iPadの方へ：先に、共有ボタン（四角から矢印が出ている印）→「ホーム画面に追加」を行い、ホーム画面のアイコンから開いてコードを入れてください。ここで入れると、登録できる3台のうち1台分を余計に使います。</p>'
+        ? '<p class="kx-h" style="background:#fff4dc;border:1px solid #e0b25a;border-radius:8px;padding:8px 10px;color:#5a3d00"><b>コードを入れる前に（iPhone・iPad）</b><br>共有ボタン（四角から矢印が出ている印）→「ホーム画面に追加」を行い、ホーム画面のアイコンから開いてコードを入れてください。Safariのままここで入れると、登録できる3台のうち1台分を余計に使います。</p>'
         : "") +
       '<input type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false">' +
       '<button type="submit">開く</button><p class="kx-e" role="alert"></p></form>';
