@@ -695,7 +695,25 @@
     },
   };
   if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+    window.addEventListener("load", () => {
+      navigator.serviceWorker
+        .register("sw.js")
+        .then(() => navigator.serviceWorker.ready)
+        .then((r) => {
+          // 電波があるときに、半日に1回、全ファイルを保存し直す（オフライン用）
+          let t = 0;
+          try {
+            t = +localStorage.getItem("kx-pre") || 0;
+          } catch (x) {}
+          if (navigator.onLine && Date.now() - t > 12 * 3600e3 && r.active) {
+            r.active.postMessage("precache");
+            try {
+              localStorage.setItem("kx-pre", String(Date.now()));
+            } catch (x) {}
+          }
+        })
+        .catch(() => {});
+    });
   }
 
   /* fetch() replacement for the bundled reference files */
