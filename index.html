@@ -12612,6 +12612,11 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       if (tool === "rx") (d.rx = d.rx || []).push(id);
     };
     arr((TD.rx || {}).list).forEach((x) => add(x.g, x.b, "rx", x.id));
+    arr((TD.preg || {}).drugs).forEach((x) => add(x.n, x.b, "preg", x.n));
+    arr((TD.organ || {}).list).forEach((x) => {
+      const m = /（([^）]*)）/.exec(x.n);
+      add(x.n, m ? m[1] : "", "og", String(x.n).replace(/（[^）]*）/g, ""));
+    });
     CP_ORAL.concat(CP_LAI, CP_INJ).forEach((r) => add(r[1], r[2], "cp", r[0]));
     BZ.forEach((r) => add(r[1], r[2], "bz", r[0]));
     IX.forEach((x) => add(x.n, x.b, "ix", x.id));
@@ -12725,7 +12730,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     );
     return R;
   }
-  const GS_TOOL_L = { cp: "CP換算", bz: "BZ換算", ix: "相互作用", ccr: "腎機能" };
+  const GS_TOOL_L = { ix: "相互作用", ccr: "腎機能", og: "身体疾患と禁忌", preg: "妊娠・授乳", cp: "CP換算", bz: "BZ換算" };
   function gsRxHTML(ids) {
     const L = arr((TD.rx || {}).list);
     const xs = arr(ids).map((id) => L.find((x) => x.id === id)).filter(Boolean);
@@ -12830,8 +12835,11 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const total = Object.values(R).reduce((s, xs) => s + xs.length, 0);
     let h = "";
     const top = (g) => (R[g] && R[g][0] && R[g][0].score >= 100 ? 1 : 0);
+    // 薬の名前と完全に一致したら、薬 → 身体対応（中毒など）→ 分岐点 → ガイドライン → 新着 の順にする
+    const drugQ0 = R.drug && R.drug[0] && R.drug[0].score >= 100;
+    const ORD = drugQ0 ? { drug: 0, manual: 1, branch: 2, guide: 3, item: 4, dx: 5, sc: 6 } : null;
     GS_GROUPS.map((x, i) => [x, i])
-      .sort((a, b) => top(b[0][0]) - top(a[0][0]) || a[1] - b[1])
+      .sort((a, b) => (ORD ? ORD[a[0][0]] - ORD[b[0][0]] : top(b[0][0]) - top(a[0][0]) || a[1] - b[1]))
       .forEach(([[g, label, color]]) => {
         const xs = R[g] || [];
         if (g === "dx" && !DX)
@@ -12913,6 +12921,10 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       else S.bz.rows.push({ d: id, mg: "" });
     } else if (t === "ix" && IXM[id]) {
       if (!S.ix.sel.includes(id)) S.ix.sel.push(id);
+    } else if (t === "og") {
+      S.og.q = id;
+    } else if (t === "preg") {
+      S.pg.q = id;
     } else if (t === "rx") {
       const x = arr((TD.rx || {}).list).find((y) => y.id === id);
       if (x) {
