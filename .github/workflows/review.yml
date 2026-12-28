@@ -1,0 +1,32 @@
+name: 確認待ちの更新の反映
+
+on:
+  schedule:
+    - cron: "12,42 * * * *" # 30分おき
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: review
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 準備
+        run: |
+          pip install --quiet cryptography
+          cd .github/codes && npm install --no-audit --no-fund
+      - name: 反映
+        run: node .github/review/apply.mjs
+        env:
+          KAIROS_PASS: ${{ secrets.KAIROS_PASS }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}

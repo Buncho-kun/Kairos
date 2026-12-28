@@ -53,6 +53,19 @@ service cloud.firestore {
       allow read, delete: if request.auth != null && isOwner();
     }
 
+    // 確認待ちの更新への決定（管理者の端末だけが書け、読める。中身は更新のIDと決定だけで、医学情報・個人情報は含まない）
+    match /kx_review/{id} {
+      allow read: if request.auth != null && isOwner();
+      allow create: if request.auth != null && isOwner()
+        && request.resource.data.keys().hasOnly(['rid', 'st', 'key', 'role', 'memo', 'at'])
+        && request.resource.data.st in ['ok', 'ng', 'undo', 'verified']
+        && request.resource.data.rid is string && request.resource.data.rid.size() < 40
+        && request.resource.data.key is string && request.resource.data.key.size() < 300
+        && request.resource.data.role in ['医師', '薬剤師']
+        && request.resource.data.memo is string && request.resource.data.memo.size() < 500
+        && request.resource.data.at == request.time;
+    }
+
     // 管理者の枠の場所（端末からは読めない。ルールの中でだけ使う）
     match /kx_admin/{id} {
       allow read, write: if false;

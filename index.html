@@ -287,6 +287,18 @@ h1 {
   white-space: nowrap;
   line-height: 1.3;
 }
+.rv-pend { margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--caution); font-size: calc(13px * var(--fs)); line-height: 1.6; color: var(--ink); }
+.rv-pend b { color: var(--caution); }
+.rv-pend summary { cursor: pointer; color: var(--accent); margin-top: 4px; }
+.rvdiff { list-style: none; margin: 6px 0; padding: 0; font-size: calc(12.5px * var(--fs)); line-height: 1.55; }
+.rvdiff li { padding: 2px 6px; border-radius: 4px; margin: 2px 0; }
+.rvdiff li.add { background: rgba(42, 117, 72, 0.12); }
+.rvdiff li.del { background: rgba(189, 30, 44, 0.1); text-decoration: line-through; text-decoration-color: rgba(189, 30, 44, 0.5); }
+.rvdiff b { display: inline-block; width: 1.4em; }
+.vs { margin: 6px 0 0; font-size: calc(11.5px * var(--fs)); color: var(--sub); }
+.vs-h { color: var(--ok); font-weight: 600; }
+.rv-item { padding: 10px 0; border-top: 1px solid var(--rule); }
+.rv-t { display: flex; flex-direction: column; gap: 2px; }
 .hoff { list-style: none; margin: 0; padding: 0; }
 .hoff li { padding: 6px 0; border-top: 1px solid var(--rule); }
 .hoff li:first-child { border-top: 0; }
@@ -3558,7 +3570,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
 .kx-fb p{margin:4px 0 6px;white-space:pre-wrap}
 .kx-fb-del{font:inherit;font-size:.8em;padding:3px 10px;border-radius:999px;border:1px solid var(--rule);background:transparent;color:inherit}
 </style>
-<script src="kx.js?v=10"></script>
+<script src="kx.js?v=11"></script>
 <script src="push-config.js?v=2"></script>
 <script src="push.js?v=2"></script>
 
@@ -4041,6 +4053,140 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       (curP() !== pDef())
     );
   }
+  /* ---- 確認状態と「承認してから反映」：data/review（確認待ち・決定の記録） ---- */
+  S.review = {};
+  const RV_F = { ind: "効能・効果", dose: "用法・用量", dn: "用量の注意", ci: "併用禁忌", cau: "併用注意", ixnote: "禁忌", nm: "販売名", form: "剤形", r: "腎機能の区分", lv: "判定", t: "内容", tag: "種類", a: "薬A", b: "薬B", redFlags: "急ぐサイン", night: "夜間", day: "日中", common: "共通", calc: "量の計算", sections: "本文", rn: "腎", hp: "肝" };
+  const RV_ST = { pending: "確認待ち（未反映）", applied: "確認済み・反映", rejected: "差し戻し（反映しない）", undone: "元に戻した", verified: "内容を確認" };
+  function rvAll() {
+    return Object.values(S.review || {});
+  }
+  function rvPending(key) {
+    return rvAll().filter((r) => r.st === "pending" && (!key || r.key === key || (key.endsWith("*") && r.key.startsWith(key.slice(0, -1)))));
+  }
+  function rvLastHuman(key) {
+    return rvAll()
+      .filter((r) => r.key === key && (r.st === "verified" || r.st === "applied"))
+      .sort((a, b) => String(b.decidedAt || b.at).localeCompare(String(a.decidedAt || a.at)))[0];
+  }
+  function rvLines(v, pre) {
+    const out = [];
+    const one = (x) => {
+      if (x == null) return "";
+      if (typeof x !== "object") return String(x);
+      if (Array.isArray(x)) return x.map(one).join("、");
+      if (x.h || x.t) return [x.h, x.t, x.s ? "開始 " + x.s : "", x.mx ? "上限 " + x.mx : ""].filter(Boolean).join("　");
+      if ("lo" in x || "hi" in x) return "CCr " + (x.lo || 0) + "〜" + (x.hi || "") + "［" + (x.lv || "") + "］" + (x.t || "") + (x.x ? "（解釈：" + x.x + "）" : "");
+      return JSON.stringify(x);
+    };
+    if (v == null) return out;
+    if (typeof v !== "object" || Array.isArray(v)) return [String(pre || "") + one(v)];
+    Object.keys(v).forEach((k) => {
+      const x = v[k];
+      if (x == null || (Array.isArray(x) && !x.length)) return;
+      const lab = RV_F[k] || k;
+      if (Array.isArray(x)) x.forEach((y) => out.push(lab + "：" + (y && typeof y === "object" && (y.h || y.body) ? (y.h ? y.h + "　" : "") + (y.body ? String(y.body).replace(/\s+/g, " ") : one(y)) : one(y))));
+      else out.push(lab + "：" + one(x));
+    });
+    return out;
+  }
+  function rvDiffHTML(r) {
+    const A = rvLines(r.before),
+      B = rvLines(r.after);
+    const n = A.length,
+      m = B.length,
+      L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const rows = [];
+    let i = 0,
+      j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && A[i] === B[j]) {
+        i++;
+        j++;
+      } else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) rows.push(["add", B[j++]]);
+      else rows.push(["del", A[i++]]);
+    }
+    if (!rows.length) return '<p class="note">表示できる差分はありません。</p>';
+    return '<ul class="rvdiff">' + rows.map(([k, t]) => '<li class="' + k + '"><b>' + (k === "add" ? "＋" : "－") + "</b>" + esc(t) + "</li>").join("") + "</ul>";
+  }
+  /* 項目ごとの確認状態（表示用）。aiDate は AI が原典と照合した日・版 */
+  function vsHTML(key, aiDate) {
+    const P = rvPending(key),
+      H = rvLastHuman(key);
+    let h = "";
+    if (P.length)
+      h +=
+        '<div class="rv-pend"><b>原典の改訂を検出（' +
+        esc(P[0].at) +
+        "）・確認待ち</b>：変更はまだ反映していません。表示中は前回確認した版です。" +
+        P.map((r) => '<details><summary>変更点' + (r.flags && r.flags.length ? "（" + esc(r.flags.join("・")) + "）" : "") + "</summary>" + rvDiffHTML(r) + (r.note ? '<p class="note">' + esc(r.note) + "</p>" : "") + "</details>").join("") +
+        "</div>";
+    h +=
+      '<p class="vs">' +
+      (H
+        ? '<span class="vs-h">' + esc(H.role || "医師") + "確認済み " + esc(H.decidedAt || H.at) + "</span>"
+        : '<span class="vs-a">AI作成・原典照合' + (aiDate ? " " + esc(aiDate) : "") + "（医師・薬剤師の確認は未記録）</span>") +
+      (window.KairosReview && KairosReview.isOwner()
+        ? ' <button type="button" class="linkbtn" data-vsok="' + esc(key) + '">この内容を確認した</button>'
+        : "") +
+      "</p>";
+    return h;
+  }
+  function rvCountHTML(prefix) {
+    const n = rvPending(prefix + "*").length;
+    return n ? '<div class="rv-pend"><b>確認待ちの改訂 ' + n + "件</b>：原典の改訂を検出しましたが、医師の確認前のため反映していません（各項目に変更点を表示）。</div>" : "";
+  }
+  function rvPanelHTML() {
+    if (!(window.KairosReview && KairosReview.isOwner())) return "";
+    const P = rvAll()
+      .filter((r) => r.st === "pending")
+      .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    const D = rvAll()
+      .filter((r) => r.st === "applied")
+      .sort((a, b) => String(b.decidedAt || "").localeCompare(String(a.decidedAt || "")))
+      .slice(0, 10);
+    let h =
+      '<section class="panel" id="rv-panel"><h2>確認待ちの更新（管理者）</h2><div class="pb"><p class="note">用量・禁忌・腎機能・相互作用・身体疾患と禁忌・身体対応は、自動更新で変更を検出しても、ここで確認するまで反映しません。決定は30分ほどで反映されます。</p>' +
+      '<label class="fl">確認者の職種<select class="tsel" id="rv-role"><option>医師</option><option>薬剤師</option></select></label>';
+    h += P.length
+      ? P.map(
+          (r) =>
+            '<div class="rv-item"><div class="rv-t"><b>' +
+            esc(r.title) +
+            '</b><span class="note">' +
+            esc(r.at) +
+            (r.flags && r.flags.length ? "・" + esc(r.flags.join("・")) : "") +
+            "</span></div>" +
+            rvDiffHTML(r) +
+            (r.note ? '<p class="note">根拠の記録：' + esc(r.note) + "</p>" : '<p class="note">根拠の記録なし：反映する前に原典を確認してください。</p>') +
+            '<div class="row"><button type="button" class="btn" data-rvd="ok" data-rid="' + esc(r.id) + '">確認済み（反映する）</button><button type="button" class="btn" data-rvd="ng" data-rid="' + esc(r.id) + '">差し戻し（反映しない）</button></div></div>',
+        ).join("")
+      : '<p class="note">確認待ちはありません。</p>';
+    if (D.length)
+      h +=
+        '<p class="lbl">最近反映した更新</p>' +
+        D.map((r) => '<div class="rv-item"><div class="rv-t"><b>' + esc(r.title) + '</b><span class="note">' + esc(r.decidedAt || "") + "</span></div>" + '<div class="row"><button type="button" class="btn" data-rvd="undo" data-rid="' + esc(r.id) + '">元に戻す</button></div></div>').join("");
+    h += '<p class="note" id="rv-msg" role="status"></p></div></section>';
+    return h;
+  }
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest && e.target.closest("[data-rvd],[data-vsok]");
+    if (!b || !window.KairosReview) return;
+    const role = ($("rv-role") || {}).value || "医師";
+    const o = b.dataset.vsok ? { st: "verified", key: b.dataset.vsok, role } : { st: b.dataset.rvd, rid: b.dataset.rid, role };
+    const lab = { ok: "反映", ng: "差し戻し", undo: "元に戻す", verified: "「確認した」の記録" }[o.st];
+    if (!confirm(lab + "を送信します。よろしいですか？")) return;
+    b.disabled = true;
+    try {
+      await KairosReview.decide(o);
+      b.textContent = "送信しました（30分ほどで反映）";
+      const m = $("rv-msg");
+      if (m) m.textContent = "送信しました。30分ほどでデータに反映されます。";
+    } catch (x) {
+      b.disabled = false;
+      alert(x.message || "送信できませんでした");
+    }
+  });
   /* 患者ごとの一時入力：残っていれば見出しに「次の患者へ」を出す */
   function ptDirty() {
     const has = (v) => v != null && String(v).trim() !== "";
@@ -6302,9 +6448,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       esc(MKIND[m.kind] || "身体対応") +
       "</span>" +
       (m.version ? '<span class="mono">第' + esc(m.version) + "版</span>" : "") +
-      '<span class="mono" title="AIが原典と照合した日。医師・薬剤師による査読日ではありません">AI作成・原典照合 ' +
-      esc(fmtDay(m.reviewedAt)) +
-      "（医師・薬剤師の確認は未記録）</span></div>";
+      "</div>" +
+      vsHTML("manual:" + m.id, fmtDay(m.reviewedAt));
     h += '<h2 id="d-title">' + esc(m.title) + "</h2>";
     if (m.summary) h += '<p class="msum">' + esc(m.summary) + "</p>";
     if (modes)
@@ -7391,6 +7536,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (window.KairosPush) h += window.KairosPush.html();
     if (window.KairosDevice) h += window.KairosDevice.html();
     if (window.KairosReport) h += window.KairosReport.html();
+    h += rvPanelHTML();
     if (window.KairosAdmin) h += window.KairosAdmin.html();
     const ct = (TD || {}).contact;
     if (ct && ct.tel)
@@ -9239,7 +9385,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
               rnText(x.t) +
               '</p><p class="rn-bs">判定に使った区分：' +
               esc(rnBasis(x.r)) +
-              "</p></div>" +
+              "</p>" +
+              (rvPending("renal:" + x.d.id).length ? vsHTML("renal:" + x.d.id, "") : "") +
+              "</div>" +
               (x.r[6]
                 ? '<div class="rn-xn"><b>臨床的な解釈（添付文書の外・要約者の整理）</b><p>' + esc(x.r[6]) + "</p></div>"
                 : ""),
@@ -11492,6 +11640,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       body += '<p class="note">' + (x.other ? "精神科以外の薬です。相互作用だけを見られます。" : "この薬の効能・用法用量はまだ載せていません（順次追加）。電子添文で確認してください。") + "</p>";
     }
     body += rxIxHTML(x) + rxLinksHTML(x);
+    if (x.mono) body = vsHTML("rx:" + x.id, x.rev ? "電子添文 " + x.rev : "") + body;
     if (x.mono) {
       const u = x.jc ? "https://www.kegg.jp/medicus-bin/japic_med?japic_code=" + encodeURIComponent(x.jc) : "";
       body += '<p class="note">出典：' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">電子添文（JAPIC／KEGG MEDICUS）</a>' : "電子添文") + "　" + esc(x.rev || "") + "</p>";
@@ -11952,6 +12101,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
             : "ツールのデータを読み込んでいます…") +
         "</div></div>"
       );
+    const rvp = { rx: "rx:", ix: "ix:", og: "organ:", ccr: "renal:" }[S.tool];
+    if (rvp) h += rvCountHTML(rvp);
     h +=
       S.tool === "rx"
         ? rxHTML()
@@ -13289,6 +13440,13 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         (snap) => {
           S.manuals = snap.docs.filter((x) => x.exists).map(docOf);
           refresh("manual");
+        },
+        () => {},
+      );
+      db.collection("review").onSnapshot(
+        (snap) => {
+          S.review = {};
+          snap.docs.filter((x) => x.exists).forEach((x) => (S.review[x.id] = x.data()));
         },
         () => {},
       );

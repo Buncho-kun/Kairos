@@ -472,6 +472,49 @@
       };
     },
   };
+  /* ---- 管理者用：確認待ちの更新への決定（Firestore kx_review。30分おきのジョブがデータに反映） ---- */
+  window.KairosReview = {
+    isOwner: () => isOwner(),
+    async decide(o) {
+      if (!isOwner()) throw new Error("管理者の端末だけが決定できます");
+      const t = await idToken();
+      const id = hex(crypto.getRandomValues(new Uint8Array(10)));
+      const f = {
+        rid: { stringValue: String(o.rid || "") },
+        st: { stringValue: String(o.st) },
+        key: { stringValue: String(o.key || "") },
+        role: { stringValue: o.role === "薬剤師" ? "薬剤師" : "医師" },
+        memo: { stringValue: String(o.memo || "").slice(0, 499) },
+      };
+      const r = await fetch(fsBase() + ":commit", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + t.id, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          writes: [
+            {
+              update: { name: docName("kx_review/" + id), fields: f },
+              updateTransforms: [{ fieldPath: "at", setToServerValue: "REQUEST_TIME" }],
+              currentDocument: { exists: false },
+            },
+          ],
+        }),
+      });
+      if (!r.ok) throw new Error("送信できませんでした（" + r.status + "）");
+      return true;
+    },
+    async sent() {
+      if (!isOwner()) return [];
+      const t = await idToken();
+      const r = await fetch(fsBase() + "/kx_review?pageSize=300", { headers: { Authorization: "Bearer " + t.id }, cache: "no-store" });
+      if (!r.ok) return [];
+      const j = await r.json();
+      return (j.documents || []).map((d) => {
+        const f = d.fields || {};
+        const v = (k) => (f[k] && (f[k].stringValue || f[k].timestampValue)) || "";
+        return { rid: v("rid"), st: v("st"), key: v("key"), role: v("role"), at: v("at"), applied: !!f.applied };
+      });
+    },
+  };
   /* ---- 管理者用：コードの利用状況と、届いた報告 ---- */
   async function ownerCodes() {
     const kek = b64d(lsGet(LS_KEY));
@@ -786,7 +829,7 @@
       },
     };
   }
-  const COLLS = ["items", "branches", "journals", "manuals", "watch", "tools", "meta"];
+  const COLLS = ["items", "branches", "journals", "manuals", "watch", "tools", "meta", "review"];
   window.kxOpenDb = async () => {
     const parts = await Promise.all(COLLS.map((c) => fetchDec("data/" + c + ".enc").catch(() => ({}))));
     const cols = {};

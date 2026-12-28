@@ -22,6 +22,7 @@ const PRE = [
   "data/watch.enc",
   "data/tools.enc",
   "data/meta.enc",
+  "data/review.enc",
   "data/codes.enc",
   "data/cddr-ja.json.enc",
   "data/cddr-sec.json.enc",
