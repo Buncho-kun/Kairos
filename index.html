@@ -5391,7 +5391,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         "</ul></div>";
     if (j)
       b +=
-        '<p class="note">IFは雑誌全体の引用の目安で、個々の論文の質を保証するものではありません。</p>';
+        '<p class="note">IFは雑誌全体の引用の目安で、個々の論文の質を保証するものではありません。信頼度はIFでは決めていません。</p>';
+    b +=
+      '<p class="note">信頼度A〜Dは本アプリ独自の目安（研究デザイン・査読・規模などからAIが判定）で、GRADEなどの正式なエビデンスの確実性評価ではありません。「判断を後押し」などの区分は臨床的な影響の目安で、信頼度とは別の軸です。</p>';
     return fold("d:cred", "信頼度の内訳", esc(sub), b);
   }
 
@@ -6246,9 +6248,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       esc(MKIND[m.kind] || "身体対応") +
       "</span>" +
       (m.version ? '<span class="mono">第' + esc(m.version) + "版</span>" : "") +
-      '<span class="mono">確認 ' +
+      '<span class="mono" title="AIが原典と照合した日。医師・薬剤師による査読日ではありません">AI作成・原典照合 ' +
       esc(fmtDay(m.reviewedAt)) +
-      "</span></div>";
+      "（医師・薬剤師の確認は未記録）</span></div>";
     h += '<h2 id="d-title">' + esc(m.title) + "</h2>";
     if (m.summary) h += '<p class="msum">' + esc(m.summary) + "</p>";
     if (modes)
@@ -11876,7 +11878,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
             ? '<p class="caveat">毎朝の自動収集で電子添文とガイドラインの改訂を確認しています（'
             : '<p class="caveat">数値は毎朝の自動収集で添付文書・換算表の改訂を確認しています（') +
           esc(td.checkedAt || "—") +
-          " 確認）。用量・禁忌は最新の添付文書で確認し、最終判断は処方医が行ってください。</p></div>";
+          " AIが原典と照合）。AIによる作成・照合で、医師・薬剤師による確認は記録していません。用量・禁忌は最新の添付文書で確認し、最終判断は処方医が行ってください。</p></div>";
     return h;
   }
   function toolsAfter() {
