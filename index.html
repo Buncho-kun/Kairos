@@ -3461,6 +3461,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
 .pills button, .gschips button { border-radius: 5px; }
 .itag, .rn-b { border-radius: 3px; }
 .chip { border-radius: 5px; }
+.chip.un { box-shadow: inset 0 0 0 1px var(--caution); }
+.chip.un small { margin-left: 4px; font-size: 10.5px; color: var(--caution); font-weight: 600; }
 .mbtn, .list, .fd, .rn, .tool, .tot { box-shadow: none; }
 .mbtn, .list, .rn { border: 1px solid var(--rule); }
 .msec { background: transparent; border-radius: 0; padding: 12px 2px 4px; border-top: 1px solid var(--rule); }
@@ -8134,10 +8136,23 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     return h + "</dl>";
   }
   function ixChipsHTML() {
-    const sel = S.ix.sel;
-    if (!sel.length)
+    const sel = S.ix.sel,
+      un = S.ix.un || [];
+    if (!sel.length && !un.length)
       return '<span class="note">薬を検索して追加してください（嗜好品・食品も選べます）。</span>';
     return (
+      un
+        .map(
+          (n, i) =>
+            '<span class="chip un" title="データベース未収載：組み合わせは評価されません">' +
+            esc(n) +
+            '<small>未収載</small><button type="button" data-t="ix-unrm" data-v="' +
+            i +
+            '" aria-label="' +
+            esc(n) +
+            'を外す">×</button></span>',
+        )
+        .join("") +
       sel
         .map(
           (id) =>
@@ -8150,7 +8165,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
             'を外す">×</button></span>',
         )
         .join("") +
-      (sel.length > 1
+      (sel.length + un.length > 1
         ? '<button type="button" class="linkbtn" data-t="ix-clear">すべて外す</button>'
         : "")
     );
@@ -8230,14 +8245,26 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
               "</button>",
           )
           .join("")
-      : '<p class="note">見つかりません。名前の一部で探すか、一覧から選んでください。</p>';
+      : '<p class="note">「' +
+        esc(S.ix.q) +
+        "」は相互作用のデータベース（" +
+        IX.length +
+        '種）に見つかりません。名前の一部で探すか、一覧から選んでください。</p><button type="button" class="btn sm" data-t="ix-unadd">「' +
+        esc(S.ix.q) +
+        '」を未収載の薬として記録（組み合わせは評価されません）</button>';
   }
   function ixUpdate() {
     const out = $("ix-out");
     if (!out) return;
-    const sel = S.ix.sel;
+    const sel = S.ix.sel,
+      un = S.ix.un || [];
+    const unHTML = un.length
+      ? '<div class="notice warn"><b>データベース未収載：</b>' +
+        un.map(esc).join("、") +
+        "。この薬を含む組み合わせは評価していません（相互作用がないという意味ではありません）。電子添文・薬剤師で確認してください。</div>"
+      : "";
     if (!sel.length) {
-      out.innerHTML = "";
+      out.innerHTML = unHTML;
       return;
     }
     if (sel.length === 1) {
@@ -8334,14 +8361,21 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       if (ov) more += fold("t:ixov", "作用が重なる薬", "", ov);
       if (more) h += '<div class="folds">' + more + "</div>";
       if (!P.ci.length && !P.major.length && !P.mod.length && !ov)
-        h += '<div class="notice">この一覧の中に、注意が必要な相手は登録されていません。</div>';
+        h += '<div class="notice">収録している' + IX.length + "種の中には、注意が必要な相手として登録されたものはありません（収録外の薬との組み合わせは評価していません）。</div>";
       h += '<p class="note">相手の薬を「＋」で追加すると、組み合わせとして確認できます。</p>';
-      out.innerHTML = h;
+      out.innerHTML = unHTML + h;
       return;
     }
     const fs = allFind(sel);
     const c = { ci: 0, major: 0, mod: 0 };
     fs.forEach((x) => c[x.lv]++);
+    const pairs = [],
+      none = [];
+    for (let i = 0; i < sel.length; i++)
+      for (let j = i + 1; j < sel.length; j++) {
+        pairs.push([sel[i], sel[j]]);
+        if (!pairFind(sel[i], sel[j]).length) none.push(IXM[sel[i]].n + " × " + IXM[sel[j]].n);
+      }
     let h =
       '<div class="tot' +
       (c.ci ? " bad" : c.major ? " warn" : "") +
@@ -8352,13 +8386,30 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         ? (c.ci ? "併用禁忌 " + c.ci + " " : "") +
           (c.major ? "要注意 " + c.major + " " : "") +
           (c.mod ? "注意 " + c.mod : "")
-        : "登録された相互作用なし") +
+        : "登録データでは該当なし") +
       "</span>" +
-      (fs.length
-        ? ""
-        : '<span class="s">この一覧に登録のある組み合わせでは見つかりませんでした。</span>') +
-      "</div>";
+      '<span class="s">評価した組み合わせ ' +
+      pairs.length +
+      "（" +
+      sel.length +
+      "剤）" +
+      (un.length ? "・未収載で評価していない薬 " + un.length : "") +
+      (fs.length ? "" : "。該当がないことは「安全」という意味ではありません") +
+      "</span></div>";
+    h = unHTML + h;
     h += '<div class="fds">' + fs.map(fdHTML).join("") + "</div>";
+    if (none.length)
+      h +=
+        '<div class="folds">' +
+        fold(
+          "t:ixnone",
+          "登録データに該当情報がない組み合わせ",
+          none.length + "組",
+          '<p class="note">' +
+            none.map(esc).join("、") +
+            "</p><p class=\"note\">収録データ（主要な組み合わせの簡易チェック）に記載がないという意味で、相互作用がないことの保証ではありません。</p>",
+        ) +
+        "</div>";
     h +=
       '<div class="row"><button type="button" class="btn" data-t="copy">結果をコピー</button></div>';
     h +=
@@ -8382,8 +8433,20 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     out.innerHTML = h;
   }
   function ixMarkdown() {
-    const sel = S.ix.sel;
+    const sel = S.ix.sel,
+      un = S.ix.un || [];
     const L = ["## 相互作用チェック", "- 薬：" + sel.map((id) => IXM[id].n).join("、")];
+    if (un.length) L.push("- データベース未収載で評価していない薬：" + un.join("、"));
+    if (sel.length > 1) {
+      let np = 0,
+        nn = [];
+      for (let i = 0; i < sel.length; i++)
+        for (let j = i + 1; j < sel.length; j++) {
+          np++;
+          if (!pairFind(sel[i], sel[j]).length) nn.push(IXM[sel[i]].n + "×" + IXM[sel[j]].n);
+        }
+      L.push("- 評価した組み合わせ：" + np + "組" + (nn.length ? "（うち登録データに該当情報なし " + nn.length + "組：" + nn.join("、") + "）" : ""));
+    }
     if (sel.length === 1) {
       const d = IXM[sel[0]];
       IX.forEach((o) => {
@@ -8403,7 +8466,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
             x.t,
         ),
       );
-    L.push("", "> 主要な組み合わせの簡易チェック（網羅的ではない）。添付文書・薬剤師で確認。");
+    L.push("", "> 収録" + IX.length + "種の主要な組み合わせの簡易チェック（網羅的ではない）。該当なしは安全を意味しない。添付文書・薬剤師で確認。");
     return L.join("\n");
   }
 
@@ -10631,7 +10694,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   S.tool = "toc"; // ツールは毎回、目次から始める
   S.cp = { rows: [{ d: "ris", mg: "", wk: "" }], tg: "olz", tot: 0, n: 0 };
   S.bz = { rows: [{ d: "eti", mg: "" }], tg: "dzp", filt: "all", sort: "t", tot: 0, n: 0 };
-  S.ix = { sel: [], q: "" };
+  S.ix = { sel: [], q: "", un: [] };
   S.scv = { open: null, from: null, scroll: 0 };
   S.dx = {
     q: "",
@@ -12046,6 +12109,15 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       renderTools();
     } else if (t === "ix-clear") {
       S.ix.sel = [];
+      S.ix.un = [];
+      renderTools();
+    } else if (t === "ix-unadd") {
+      const n = String(S.ix.q || "").trim();
+      if (n && !(S.ix.un || []).includes(n)) (S.ix.un = S.ix.un || []).push(n);
+      S.ix.q = "";
+      renderTools();
+    } else if (t === "ix-unrm") {
+      S.ix.un.splice(+v, 1);
       renderTools();
     } else if (t === "copy") {
       copyText(toolMarkdown(), b);
