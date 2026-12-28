@@ -265,6 +265,29 @@ h1 {
   white-space: nowrap;
   line-height: 1.3;
 }
+.ptbtn {
+  margin-left: auto;
+  align-self: center;
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  background: var(--press);
+  color: var(--sub);
+  box-shadow: inset 0 0 0 1px var(--caution);
+}
+.ptbtn b {
+  margin-left: 6px;
+  color: var(--caution);
+  font-weight: 700;
+}
+.brand .ptbtn:not([hidden]) + .gsbtn {
+  margin-left: 4px;
+}
+.ptbtn[hidden] {
+  display: none;
+}
 .run {
   font-size: 12px;
   color: var(--sub);
@@ -3538,7 +3561,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
 <div class="app" id="app">
 <header class="top">
   <div class="wrap">
-    <div class="brand"><h1>Kairos</h1><span class="run" id="run">読み込み中…</span><button type="button" class="gear gsbtn" id="gsbtn" aria-label="まとめて検索" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20.5" y1="20.5" x2="16" y2="16"/></svg></button><button type="button" class="gear" id="gear" aria-label="設定" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button></div>
+    <div class="brand"><h1>Kairos</h1><span class="run" id="run">読み込み中…</span><button type="button" class="ptbtn" id="ptbtn" hidden title="評価尺度・換算・相互作用・CCr・過量服薬の入力を消して次の患者へ">入力あり<b>次の患者へ</b></button><button type="button" class="gear gsbtn" id="gsbtn" aria-label="まとめて検索" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20.5" y1="20.5" x2="16" y2="16"/></svg></button><button type="button" class="gear" id="gear" aria-label="設定" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button></div>
     <div class="feedbar" id="gbar" hidden><div class="seg" id="gseg" role="group" aria-label="地域"></div></div>
     <div class="feedbar" id="feedbar">
       <div class="seg" id="seg" role="group" aria-label="種類"></div>
@@ -3984,6 +4007,51 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       (curP() !== pDef())
     );
   }
+  /* 患者ごとの一時入力：残っていれば見出しに「次の患者へ」を出す */
+  function ptDirty() {
+    const has = (v) => v != null && String(v).trim() !== "";
+    try {
+      if (Object.values(S.dx.sc || {}).some((a) => (a || []).some((v) => v != null))) return true;
+      if (Object.values(S.dx.ck || {}).some(Boolean)) return true;
+      if (S.cp.rows.some((r) => has(r.mg)) || S.bz.rows.some((r) => has(r.mg))) return true;
+      if (S.ix.sel.length || (S.ix.un || []).length) return true;
+      if (["age", "wt", "cr", "ht"].some((k) => has(S.ccr[k]))) return true;
+      if (["wt", "mg", "n"].some((k) => has(S.calc[k]))) return true;
+    } catch (e) {}
+    return false;
+  }
+  function ptMark() {
+    const b = $("ptbtn");
+    if (b) b.hidden = !ptDirty();
+  }
+  function ptReset() {
+    S.dx.sc = {};
+    S.dx.ck = {};
+    S.cp.rows = [{ d: (S.cp.rows[0] || {}).d || "ris", mg: "", wk: "" }];
+    S.bz.rows = [{ d: (S.bz.rows[0] || {}).d || "eti", mg: "" }];
+    S.ix.sel = [];
+    S.ix.un = [];
+    S.ix.q = "";
+    Object.assign(S.ccr, { age: "", wt: "", cr: "", ht: "", round: false, sex: "m" });
+    Object.assign(S.calc, { wt: "", mg: "", n: "" });
+    if (S.tab === "tools") renderTools();
+    if (S.openId && $("c-out")) {
+      ["c-wt", "c-mg", "c-n"].forEach((id) => {
+        const el = $(id);
+        if (el) el.value = "";
+      });
+      calcUpdate();
+    }
+    ptMark();
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("#ptbtn")) {
+      if (confirm("この患者の入力（評価尺度の回答・診断基準のチェック・換算の用量・相互作用の薬・CCrと過量服薬の入力）を消します。お気に入り・メモ・設定は残ります。")) ptReset();
+      return;
+    }
+    requestAnimationFrame(ptMark);
+  });
+  document.addEventListener("input", () => requestAnimationFrame(ptMark));
   function renderHeader() {
     document.querySelector(".top").dataset.tab = S.tab;
     $("gear").setAttribute("aria-pressed", String(S.tab === "info"));
@@ -6062,8 +6130,21 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       out.innerHTML = "";
       return;
     }
+    const bad = [],
+      warn = [];
+    if (!isFinite(mg) || mg > 10000) bad.push("1錠の量（mg）が範囲外です");
+    else if (mg > 1000) warn.push("1錠 " + mg + " mg：g と mg を取り違えていないか確認してください");
+    if (!isFinite(n) || n > 5000) bad.push("錠数が範囲外です");
+    else if (n > 500) warn.push("錠数 " + n + "：桁を確認してください");
+    if (String(c.wt || "").trim() && !(wt > 0 && wt <= 300)) bad.push("体重が範囲外です（0より大きく300 kg以下）。体重なしでは mg/kg の判定をしません");
+    else if (wt > 0 && (wt < 3 || wt > 150)) warn.push("体重 " + wt + " kg：極端な値です。mg/kg の判定が大きくずれるため入力を確認してください");
+    if (bad.length) {
+      out.className = "c-out";
+      out.innerHTML = '<div class="j">計算していません</div><div>' + bad.map(esc).join("。") + "</div>";
+      return;
+    }
     const tot = mg * n,
-      kg = wt > 0 ? tot / wt : null;
+      kg = wt > 0 && wt <= 300 ? tot / wt : null;
     const fmt = (x) =>
       x >= 100 ? Math.round(x).toLocaleString() : (Math.round(x * 10) / 10).toLocaleString();
     let h =
@@ -6095,6 +6176,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         }
       }
     }
+    if (warn.length) h += '<div class="j">入力を確認：</div><div>' + warn.map(esc).join("<br>") + "</div>";
     out.innerHTML = h;
   }
   function renderManualSheet() {
@@ -7580,7 +7662,17 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     S.cp.rows.forEach((r, i) => {
       const v = cpVal(r);
       const el = $("cp-v" + i);
-      if (el) el.textContent = isFinite(v) ? "CP " + fmtN(v, 0) : "—";
+      const d0 = CPD[r.d],
+        mg0 = num(r.mg),
+        raw0 = String(r.mg == null ? "" : r.mg).trim();
+      let w0 = "";
+      if (raw0 && !(mg0 > 0)) w0 = "数値を確認";
+      else if (d0 && d0.max && mg0 > d0.max * 3) w0 = "上限の3倍超：桁・単位を確認";
+      else if (d0 && d0.max && mg0 > d0.max) w0 = "承認上限 " + d0.max + " mg 超";
+      if (el) {
+        el.textContent = isFinite(v) ? "CP " + fmtN(v, 0) + (w0 ? "（" + w0 + "）" : "") : w0 ? w0 : "—";
+        el.classList.toggle("err", !!w0);
+      }
       if (isFinite(v)) {
         tot += v;
         n++;
