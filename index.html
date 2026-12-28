@@ -1394,6 +1394,23 @@ button.gsr:active {
 .gsd .gch button:active {
   background: var(--press);
 }
+.gsd .gch button.rxg {
+  font-weight: 600;
+}
+.gsrx {
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-2, inherit);
+}
+.gsrx p {
+  margin: 3px 0;
+}
+.gsrx b {
+  color: var(--ink, inherit);
+  font-weight: 600;
+  margin-right: 4px;
+}
 .gsmore {
   width: 100%;
   border: 0;
@@ -11872,7 +11889,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
 
   const GS_GROUPS = [
     ["manual", "身体対応", "var(--alert)"],
-    ["drug", "薬（換算・相互作用・腎機能）", "var(--t-dr)"],
+    ["drug", "薬（用法・適応・相互作用・換算）", "var(--t-dr)"],
     ["branch", "分岐点", "var(--accent)"],
     ["dx", "診断基準（ICD-11）", "var(--t-pp)"],
     ["sc", "評価尺度", "var(--a4)"],
@@ -11980,8 +11997,11 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       let d = map.get(k);
       if (!d) map.set(k, (d = { n: base(n), b: "", tools: {} }));
       if (b && !d.b) d.b = b;
+      if (b) d.kb = (d.kb || "") + " " + b;
       if (!d.tools[tool]) d.tools[tool] = id;
+      if (tool === "rx") (d.rx = d.rx || []).push(id);
     };
+    arr((TD.rx || {}).list).forEach((x) => add(x.g, x.b, "rx", x.id));
     CP_ORAL.concat(CP_LAI, CP_INJ).forEach((r) => add(r[1], r[2], "cp", r[0]));
     BZ.forEach((r) => add(r[1], r[2], "bz", r[0]));
     IX.forEach((x) => add(x.n, x.b, "ix", x.id));
@@ -12006,8 +12026,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         push("manual", Object.assign(hit, { id: m.id, t: m.title || m.label, sub: m.summary }));
     });
     gsDrugs().forEach((d) => {
-      const hit = gsMatch(d.n + " " + d.b, [], words);
-      if (hit) push("drug", Object.assign(hit, { d, t: d.n, sub: d.b }));
+      const hit = gsMatch(d.n + " " + d.b + (d.kb || ""), [], words);
+      if (hit) push("drug", Object.assign(hit, { d, t: d.n, sub: d.b, score: (hit.score || 0) + (d.rx ? 1 : 0) }));
     });
     S.branches.forEach((b) => {
       const hit = gsMatch((b.title || "") + " " + (b.question || ""), branchSegs(b), words);
@@ -12092,6 +12112,29 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     return R;
   }
   const GS_TOOL_L = { cp: "CP換算", bz: "BZ換算", ix: "相互作用", ccr: "腎機能" };
+  function gsRxHTML(ids) {
+    const L = arr((TD.rx || {}).list);
+    const xs = arr(ids).map((id) => L.find((x) => x.id === id)).filter(Boolean);
+    if (!xs.length) return "";
+    const x = xs.find((y) => !/（/.test(y.g)) || xs[0];
+    const cut = (t, n) => (String(t).length > n ? String(t).slice(0, n) + "…" : String(t));
+    const d0 = arr(x.dose)[0];
+    let h = '<div class="gsrx">';
+    h += "<p><b>種類</b>" + esc(x.cls) + (x.sub ? "（" + esc(x.sub) + "）" : "") + "</p>";
+    h += "<p><b>適応</b>" + esc(cut(arr(x.ind).join("／"), 90)) + "</p>";
+    if (d0)
+      h +=
+        "<p><b>用量</b>" +
+        (d0.s || d0.mx
+          ? esc(d0.h) + "：" + (d0.s ? "開始 " + esc(d0.s) : "") + (d0.s && d0.mx ? "、" : "") + (d0.mx ? "上限 " + esc(d0.mx) : "")
+          : esc(cut(d0.h + "：" + d0.t, 90))) +
+        (arr(x.dose).length > 1 ? "　ほか" + (arr(x.dose).length - 1) + "件" : "") +
+        "</p>";
+    if (x.ixnote) h += "<p><b>禁忌</b>" + esc(cut(String(x.ixnote).replace(/^(警告・)?禁忌：/, ""), 80)) + "</p>";
+    h += "<p><b>併用禁忌</b>" + (arr(x.ci).length ? esc(cut(arr(x.ci).join("、"), 80)) : "なし") + "</p>";
+    h += "</div>";
+    return h;
+  }
   function gsRowHTML(g, r, words) {
     const snip = r.snip
       ? '<span class="gx">' + gsMark(r.snip, words) + "</span>"
@@ -12103,7 +12146,17 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         '<div class="gsr gsd"><span class="gt">' +
         gsMark(r.t, words) +
         (r.sub ? "<small>" + gsMark(r.sub, words) + "</small>" : "") +
-        '</span><span class="gch">' +
+        "</span>" +
+        gsRxHTML(r.d.rx) +
+        '<span class="gch">' +
+        arr(r.d.rx)
+          .map((id) => {
+            const x = arr((TD.rx || {}).list).find((y) => y.id === id);
+            if (!x) return "";
+            const m = /（([^）]*)）/.exec(x.g);
+            return '<button type="button" class="rxg" data-gs="tool" data-tool="rx" data-v="' + esc(id) + '">' + (m ? esc(m[1]) + "の" : "") + "用法・適応・禁忌</button>";
+          })
+          .join("") +
         Object.keys(GS_TOOL_L)
           .filter((t) => r.d.tools[t])
           .map(
@@ -12246,6 +12299,13 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       else S.bz.rows.push({ d: id, mg: "" });
     } else if (t === "ix" && IXM[id]) {
       if (!S.ix.sel.includes(id)) S.ix.sel.push(id);
+    } else if (t === "rx") {
+      const x = arr((TD.rx || {}).list).find((y) => y.id === id);
+      if (x) {
+        S.rx.q = String(x.b || x.g).split("、")[0];
+        S.rx.c = "all";
+        S.folds["t:rx:" + id] = true;
+      }
     }
     S.tab = "tools";
     S.tool = t;
