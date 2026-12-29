@@ -3059,6 +3059,10 @@ textarea {
 .rn-xn b { display:block; font-size:calc(12px * var(--fs)); color:var(--sub); font-weight:600; margin-bottom:2px; }
 .rn-xn p { margin:0; }
 .notice.warn { box-shadow: inset 3px 0 0 var(--caution); color: var(--ink); margin: 0 0 10px; padding: 12px 14px; }
+/* 重要度：赤＝禁忌・緊急・重大な入力エラー・自殺リスク、オレンジ＝要確認・境界値、青＝用量調整・参考、灰＝出典・更新日。色だけでなく記号と文字でも区別する */
+.notice.warn::before { content: "⚠ 要確認"; display: block; font-weight: 700; font-size: calc(12px * var(--fs)); color: var(--caution); margin-bottom: 3px; }
+.tot.err .s::before { content: "⛔ 入力エラー："; font-weight: 700; color: var(--alert); }
+.rv-pend::before { content: "⚠ 要確認"; display: block; font-weight: 700; font-size: calc(12px * var(--fs)); color: var(--caution); margin-bottom: 3px; }
 .tseg select { width:100%; border:0; border-radius:7px; padding:8px 28px 8px 10px; font-size:15px; font-weight:700; color:var(--ink); background:var(--sheet) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center; -webkit-appearance:none; appearance:none; box-shadow:0 1px 3px rgba(20,30,50,.14); text-align:center; text-align-last:center; }
 .tseg button.tnav { font-size:18px; padding:4px 0; color:var(--sub); }
 .tseg .tpos { grid-column:1 / -1; text-align:center; font-size:11px; color:var(--sub); padding-top:2px; }
@@ -3085,6 +3089,20 @@ textarea {
 .ixs-r.ci b { color: var(--alert); }
 .ixs-r.major b { color: var(--caution); }
 .ixs-r.und b { color: var(--caution); }
+.gdose { margin: 4px 0; }
+.gdose > b { display: inline-block; min-width: 4em; }
+.gdr { display: grid; grid-template-columns: minmax(7em, 1fr) auto; gap: 0 10px; padding: 3px 0; border-top: 1px dashed var(--rule); font-size: calc(12.5px * var(--fs)); }
+.gdr .gdh { font-weight: 600; }
+.gdr .gdn { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gdr .gdt { grid-column: 1 / -1; color: var(--sub); font-size: calc(11.5px * var(--fs)); }
+.gdose summary { cursor: pointer; color: var(--accent); font-size: calc(12px * var(--fs)); }
+.qwrap { position: relative; display: block; }
+.qwrap > input { padding-right: 40px !important; }
+.qwrap > input::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
+.qclr { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--rule); color: var(--ink); font-size: 16px; line-height: 28px; padding: 0; cursor: pointer; }
+.qwrap > input:placeholder-shown + .qclr { display: none; }
+.ttoc-u { position: absolute; bottom: 6px; right: 6px; width: 30px; height: 26px; border: 0; background: none; color: var(--sub); font-size: 15px; cursor: pointer; }
+.ttoc-h small { font-weight: 400; color: var(--sub); margin-left: 6px; font-size: 11px; }
 .rx-grp { margin: 6px 0 10px; padding: 6px 0 0 8px; border-left: 3px solid var(--accent); }
 .rx-grp > .lbl, .lbl.rx-sib { margin: 12px 2px 4px; }
 .rx-d { margin:4px 0 8px; padding-left:8px; border-left:3px solid var(--rule); }
@@ -4073,7 +4091,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   function rvLastHuman(key) {
     return rvAll()
-      .filter((r) => r.key === key && (r.st === "verified" || r.st === "applied"))
+      .filter((r) => r.key === key && (r.st === "verified" || r.st === "applied") && !r.stale)
       .sort((a, b) => String(b.decidedAt || b.at).localeCompare(String(a.decidedAt || a.at)))[0];
   }
   function rvLines(v, pre) {
@@ -4133,7 +4151,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       '<p class="vs">' +
       (H
         ? '<span class="vs-h">' + esc(H.role || "医師") + "確認済み " + esc(H.decidedAt || H.at) + "</span>"
-        : '<span class="vs-a">AI作成・原典照合' + (aiDate ? " " + esc(aiDate) : "") + "（医師・薬剤師の確認は未記録）</span>") +
+        : '<span class="vs-a">AI作成・照合' + (aiDate ? "（" + esc(aiDate) + "）" : "") + "・医師/薬剤師の確認なし" + (rvAll().some((r) => r.key === key && r.stale) ? "（以前の確認後に内容が変わったため確認済みを外しました）" : "") + "</span>") +
       (window.KairosReview && KairosReview.isOwner()
         ? ' <button type="button" class="linkbtn" data-vsok="' + esc(key) + '">この内容を確認した</button>'
         : "") +
@@ -4462,7 +4480,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       $("run").textContent = "自動収集：毎朝7時ごろ";
       return;
     }
-    $("run").textContent = "収集 " + fmtTime(m.lastRun) + (navigator.onLine ? "" : "・オフライン");
+    $("run").textContent = "新着 " + fmtTime(m.lastRun) + (navigator.onLine ? "" : "・オフライン");
+    $("run").title = "論文・ガイドライン・安全性情報の自動収集が最後に動いた日時。ツールの医学的な確認日ではありません（ツールは各画面の「AIが原典と照合した日」、人の確認は各項目に表示）";
   }
   window.addEventListener("online", () => renderRun());
   window.addEventListener("offline", () => renderRun());
@@ -6476,7 +6495,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       "</span>" +
       (m.version ? '<span class="mono">第' + esc(m.version) + "版</span>" : "") +
       "</div>" +
-      vsHTML("manual:" + m.id, fmtDay(m.reviewedAt));
+      vsHTML("manual:" + m.id, m.reviewedAt ? "AIが原典と照合 " + fmtDay(m.reviewedAt) : "");
     h += '<h2 id="d-title">' + esc(m.title) + "</h2>";
     if (m.summary) h += '<p class="msum">' + esc(m.summary) + "</p>";
     if (modes)
@@ -7818,8 +7837,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   /* 数値入力の厳密な解釈。全角数字・全角小数点は半角にするが、カンマ（小数点・桁区切りのどちらか判別できない）、
      単位つき、指数表記、小数点が複数、途中の空白などは数値にしない（一部分だけを採用しない） */
   const NUM_MSG = {
-    comma: "カンマは使えません。小数点は半角の「.」で入力してください（例 0.8）。桁区切りも入れずに 1000 のように入力します",
-    bad: "数値として読めません。半角の数字と小数点「.」だけで入力してください",
+    comma: "カンマは使えません。小数点は半角のピリオド（.）で入力してください（例 0.8）。桁区切りも入れずに 1000 のように入力します",
+    bad: "数値として読めません。半角の数字とピリオド（.）だけで入力してください",
     neg: "0以上の値を入力してください",
   };
   function numP(x) {
@@ -8115,8 +8134,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const out = $("cp-out");
     if (!out) return;
     if (bad) {
-      out.className = "tot bad";
-      out.innerHTML = '<span class="k">合計（クロルプロマジン換算）</span><span class="v">—<small> mg/日</small></span><span class="s">計算していません：用量を読めない行が ' + bad + " 行あります。小数点は半角の「.」、カンマは使わずに入力してください。</span>";
+      out.className = "tot bad err";
+      out.innerHTML = '<span class="k">合計（クロルプロマジン換算）</span><span class="v">—<small> mg/日</small></span><span class="s">計算していません：用量を読めない行が ' + bad + " 行あります。小数点は半角のピリオド（.）、カンマは使わずに入力してください。</span>";
       const cv0 = $("cp-conv");
       if (cv0) cv0.innerHTML = '<span class="note">入力を直すと表示します。</span>';
       return;
@@ -8399,8 +8418,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     S.bz.bad = bad;
     const out = $("bz-out");
     if (out && bad) {
-      out.className = "tot bad";
-      out.innerHTML = '<span class="k">合計（ジアゼパム換算）</span><span class="v">—<small> mg/日</small></span><span class="s">計算していません：用量を読めない行が ' + bad + " 行あります。小数点は半角の「.」、カンマは使わずに入力してください。</span>";
+      out.className = "tot bad err";
+      out.innerHTML = '<span class="k">合計（ジアゼパム換算）</span><span class="v">—<small> mg/日</small></span><span class="s">計算していません：用量を読めない行が ' + bad + " 行あります。小数点は半角のピリオド（.）、カンマは使わずに入力してください。</span>";
       const cv0 = $("bz-conv");
       if (cv0) cv0.innerHTML = '<span class="note">入力を直すと表示します。</span>';
       return;
@@ -9172,7 +9191,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       .join("");
     return (
       (src ? '<ul class="links">' + src + "</ul>" : "") +
-      '<p class="note">データの確認日：<span class="mono">' +
+      '<p class="note" title="AIが電子添文・換算表などの原典と照合した日。医師・薬剤師の確認日ではありません">AIが原典と照合した日：<span class="mono">' +
       esc(d.checkedAt || "—") +
       "</span></p>" +
       (log ? '<div class="lbl">更新履歴</div><ul class="tlog">' + log + "</ul>" : "")
@@ -9366,6 +9385,19 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     RENAL.forEach((x) => x.r.forEach((r) => (r[2] === "ci" || r[2] === "dose") && [r[0], r[1]].forEach((th) => th > 0 && th < 200 && ths.add(th))));
     return [...ths].filter((th) => Math.abs(v - th) <= Math.max(2, th * 0.05)).sort((p, q) => Math.abs(v - p) - Math.abs(v - q));
   }
+  /* 境界に近いとき、どの薬のどの区分の境界かを示す */
+  function ccrNearDrugs(th) {
+    const m = new Map();
+    RENAL.forEach((x) =>
+      x.r.forEach((r) => {
+        if (!(r[2] === "ci" || r[2] === "dose") || !(Math.abs(r[0] - th) < 1e-9 || Math.abs(r[1] - th) < 1e-9)) return;
+        const n = String(x.n).replace(/（.*$/, "");
+        const l = r[2] === "ci" ? "禁忌" : "用量調整";
+        m.set(n, (m.get(n) || new Set()).add(l));
+      }),
+    );
+    return [...m].map(([n, ls]) => n + "（" + [...ls].join("・") + "の区分）");
+  }
   function fmtE(e) {
     let t = fmtN(e, 1);
     if ([90, 60, 45, 30, 15].some((th) => Math.abs(e - th) > 1e-9 && Number(t) === th)) t = fmtN(e, 2);
@@ -9462,7 +9494,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (!R) {
       const V = ccrCheck(S.ccr),
         msg = V.err.filter(Boolean);
-      out.className = "tot" + (msg.length ? " bad" : "");
+      out.className = "tot" + (msg.length ? " bad err" : "");
       out.innerHTML =
         '<span class="k">クレアチニン・クリアランス（Cockcroft-Gault）</span><span class="v">—<small> mL/min</small></span><span class="s">' +
         (msg.length ? "計算していません：" + msg.map(esc).join("。") : V.miss && V.miss.length ? "未入力：" + esc(V.miss.join("・")) + "（年齢は18歳以上）。すべて入れると計算します。" : "年齢（18歳以上）・性別・体重・血清Crを入れてください。") +
@@ -9495,7 +9527,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         '<div class="notice warn">CCr ' +
         ccrShow(ccr) +
         " は、禁忌・用量調整の境界（" +
-        near.map((th) => "CCr " + fmtN(th, 2) + "：今回の値は" + (ccr < th - RN_EPS ? fmtN(th, 2) + "未満" : ccr > th + RN_EPS ? fmtN(th, 2) + "を超える" : "ちょうど" + fmtN(th, 2))).join("、") +
+        near.map((th) => "CCr " + fmtN(th, 2) + "：今回の値は" + (ccr < th - RN_EPS ? fmtN(th, 2) + "未満" : ccr > th + RN_EPS ? fmtN(th, 2) + "を超える" : "ちょうど" + fmtN(th, 2)) + "。関係する薬：" + ccrNearDrugs(th).join("、")).join("／") +
         "）に近い値です。入力値と腎機能の推移（前回値・脱水・急性腎障害）を確認してください。</div>";
     if (F.hit.length)
       h +=
@@ -9565,7 +9597,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     ];
     R.warn.forEach((w) => L.push("- 入力の確認：" + w));
     const near = ccrNear(R.ccr);
-    if (near.length) L.push("- 境界値に近い（" + near.map((th) => "CCr " + fmtN(th, 2)).join("、") + "）。入力値と腎機能の推移を確認");
+    if (near.length) L.push("- 境界値に近い（" + near.map((th) => "CCr " + fmtN(th, 2) + "：" + ccrNearDrugs(th).join("、")).join("／") + "）。入力値と腎機能の推移を確認");
     const F = renalFind(R.ccr);
     if (F.hit.length) {
       L.push("", "### 注意が必要な薬");
@@ -10816,7 +10848,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     let h = "";
     if (R.alerts.length)
       h +=
-        '<div class="scal-box" role="alert"><b>注意</b>' +
+        '<div class="scal-box" role="alert"><b>⛔ 重要な警告</b>' +
         R.alerts.map((m) => "<p>" + esc(m) + "</p>").join("") +
         (s.id !== "cssrs" && DXSC.cssrs ? '<button type="button" class="btn sm" data-t="sc-open" data-v="cssrs">C-SSRSで評価する</button>' : "") +
         "</div>";
@@ -11850,7 +11882,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       body += '<p class="note">' + (x.other ? "精神科以外の薬です。相互作用だけを見られます。" : "この薬の効能・用法用量はまだ載せていません（順次追加）。電子添文で確認してください。") + "</p>";
     }
     body += rxIxHTML(x) + rxLinksHTML(x);
-    if (x.mono) body = vsHTML("rx:" + x.id, x.rev ? "電子添文 " + x.rev : "") + body;
+    if (x.mono) body = vsHTML("rx:" + x.id, x.rev ? "原典：電子添文 " + x.rev : "") + body;
     if (x.mono) {
       const u = x.jc ? "https://www.kegg.jp/medicus-bin/japic_med?japic_code=" + encodeURIComponent(x.jc) : "";
       body += '<p class="note">出典：' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">電子添文（JAPIC／KEGG MEDICUS）</a>' : "電子添文") + "　" + esc(x.rev || "") + "</p>";
@@ -12315,12 +12347,14 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         (pins.includes(k) ? "を「よく使う」から外す" : "を「よく使う」に固定") +
         '">' +
         (pins.includes(k) ? "★" : "☆") +
-        "</button></div>",
+        "</button>" +
+        (pin && pins.indexOf(k) > 0 ? '<button type="button" class="ttoc-u" data-tup="' + k + '" aria-label="' + esc(L[k]) + 'を1つ上へ">↑</button>' : "") +
+        "</div>",
       chip = (k) => '<button type="button" class="ttoc-r" data-tgo="' + k + '">' + esc(L[k]) + "</button>";
     const used = new Set(pins);
     let h = '<div class="tool"><p class="hint">使うツールを押してください。上の名前を押すか、左右にスワイプしても切り替わります。☆で「よく使う」に固定できます。</p>';
     if (rec.length) h += '<div class="ttoc-h">最近使った</div><div class="ttoc-rs">' + rec.map(chip).join("") + "</div>";
-    if (pins.length) h += '<div class="ttoc-h">よく使う</div><div class="ttoc">' + pins.map((k) => card(k)).join("") + "</div>";
+    if (pins.length) h += '<div class="ttoc-h">よく使う<small>（↑で並べ替え）</small></div><div class="ttoc">' + pins.map((k) => card(k, true)).join("") + "</div>";
     TOOL_GROUPS.forEach(([g, ks]) => {
       const xs = ks.filter((k) => L[k] && !used.has(k));
       xs.forEach((k) => used.add(k));
@@ -12401,10 +12435,10 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
           esc(td.checkedAt || "—") +
           " 確認）。実施するときは原本と研修で手順を確かめてください。</p></div>"
         : (S.tool === "preg" || S.tool === "kampo"
-            ? '<p class="caveat">毎朝の自動収集で電子添文とガイドラインの改訂を確認しています（'
-            : '<p class="caveat">数値は毎朝の自動収集で添付文書・換算表の改訂を確認しています（') +
+            ? '<p class="caveat">毎朝の自動収集で電子添文とガイドラインの改訂を探しています（AIが原典と照合した日：'
+            : '<p class="caveat">数値は毎朝の自動収集で添付文書・換算表の改訂を探しています（AIが原典と照合した日：') +
           esc(td.checkedAt || "—") +
-          " AIが原典と照合）。AIによる作成・照合で、医師・薬剤師による確認は記録していません。用量・禁忌は最新の添付文書で確認し、最終判断は処方医が行ってください。</p></div>";
+          "）。改訂を見つけても、用量・禁忌は医師が確認するまで反映しません。AIによる作成・照合で、医師・薬剤師による確認は記録していません。用量・禁忌は最新の添付文書で確認し、最終判断は処方医が行ってください。</p></div>";
     return h;
   }
   function toolsAfter() {
@@ -12485,9 +12519,36 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const el = $("t-news");
     if (el) el.innerHTML = tnewsHTML();
   }
+  /* 検索欄のワンタップクリア（×）。入力イベントを出すので各ツールの絞り込みもそのまま戻る */
+  function addQClear(root) {
+    (root || document).querySelectorAll('input[type="search"]').forEach((inp) => {
+      if (inp.parentNode.classList.contains("qwrap")) return;
+      const w = document.createElement("span");
+      w.className = "qwrap";
+      inp.parentNode.insertBefore(w, inp);
+      w.appendChild(inp);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "qclr";
+      b.setAttribute("aria-label", "検索語を消す");
+      b.textContent = "×";
+      w.appendChild(b);
+    });
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest(".qclr");
+    if (!b) return;
+    const inp = b.parentNode.querySelector("input");
+    if (!inp) return;
+    inp.value = "";
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
+    inp.focus();
+  });
   function renderTools(focusSel) {
     $("main").innerHTML = toolsHTML();
     toolsAfter();
+    addQClear($("main"));
+    if (!focusSel && S.tool === "rx" && !S.rx.q && window.matchMedia && matchMedia("(pointer: fine)").matches) focusSel = "#rx-q";
     if (focusSel) {
       const el = document.querySelector(focusSel);
       if (el) {
@@ -12562,6 +12623,19 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (b) stepTool(+b.dataset.tstep);
   });
   $("main").addEventListener("click", (e) => {
+    const up = e.target.closest("[data-tup]");
+    if (up && S.tab === "tools") {
+      const k = up.dataset.tup,
+        a = toolPins(),
+        i = a.indexOf(k);
+      if (i > 0) {
+        a.splice(i, 1);
+        a.splice(i - 1, 0, k);
+        lsSet("pu-tpin", JSON.stringify(a));
+      }
+      renderTools();
+      return;
+    }
     const pn = e.target.closest("[data-tpin]");
     if (pn && S.tab === "tools") {
       const k = pn.dataset.tpin,
@@ -13288,18 +13362,24 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (!xs.length) return "";
     const x = xs.find((y) => !/（/.test(y.g)) || xs[0];
     const cut = (t, n) => (String(t).length > n ? String(t).slice(0, n) + "…" : String(t));
-    const d0 = arr(x.dose)[0];
+    const ds = arr(x.dose);
     let h = '<div class="gsrx">';
+    if (xs.length > 1) h += "<p><b>製剤</b>" + esc(xs.map((y) => y.b + (/（/.test(y.g) ? "（" + /（([^）]*)）/.exec(y.g)[1] + "）" : "")).join("／")) + "</p>";
     h += "<p><b>種類</b>" + esc(x.cls) + (x.sub ? "（" + esc(x.sub) + "）" : "") + "</p>";
     h += "<p><b>適応</b>" + esc(cut(arr(x.ind).join("／"), 90)) + "</p>";
-    if (d0)
-      h +=
-        "<p><b>用量</b>" +
-        (d0.s || d0.mx
-          ? esc(d0.h) + "：" + (d0.s ? "開始 " + esc(d0.s) : "") + (d0.s && d0.mx ? "、" : "") + (d0.mx ? "上限 " + esc(d0.mx) : "")
-          : esc(cut(d0.h + "：" + d0.t, 90))) +
-        (arr(x.dose).length > 1 ? "　ほか" + (arr(x.dose).length - 1) + "件" : "") +
-        "</p>";
+    /* 適応ごとの用量：開始量・上限量は電子添文の記載があるものだけ（記載がなければ「—」。独自に作らない） */
+    if (ds.length) {
+      const row = (d) =>
+        '<div class="gdr"><span class="gdh">' + esc(d.h) + '</span><span class="gdn">' + (d.s ? "開始 " + esc(d.s) : "") + (d.s && d.mx ? "／" : "") + (d.mx ? "上限 " + esc(d.mx) : d.s ? "" : "—") + '</span><span class="gdt">' + esc(cut(d.t, 70)) + "</span></div>";
+      h += '<div class="gdose"><b>用量</b>' + (xs.length > 1 ? "<small>（" + esc(x.b) + "）</small>" : "") + ds.slice(0, 3).map(row).join("") + (ds.length > 3 ? "<details><summary>ほか" + (ds.length - 3) + "件</summary>" + ds.slice(3).map(row).join("") + "</details>" : "") + "</div>";
+    }
+    const ik = ingKey(x.g);
+    const og = arr((TD.organ || {}).list).find((o) => ingKey(o.n) === ik);
+    const adj = [];
+    if (RENAL.some((r) => ingKey(r.n) === ik)) adj.push("腎機能で用量調整・禁忌の区分あり（腎機能ツール）");
+    else if (og && og.rn) adj.push("腎障害：" + og.rn.t);
+    if (og && og.hp) adj.push("肝障害：" + og.hp.t);
+    if (adj.length) h += "<p><b>腎・肝</b>" + esc(cut(adj.join("。"), 110)) + "</p>";
     if (x.ixnote) h += "<p><b>禁忌</b>" + esc(cut(String(x.ixnote).replace(/^(警告・)?禁忌：/, ""), 80)) + "</p>";
     h += "<p><b>併用禁忌</b>" + (arr(x.ci).length ? esc(cut(arr(x.ci).join("、"), 80)) : "なし") + "</p>";
     h += "</div>";

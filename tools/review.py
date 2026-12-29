@@ -166,6 +166,25 @@ def note_for(tools, manuals, key, t0=None, m0=None):
         return ""
 
 
+def hsh(v):
+    return hashlib.sha1(flat(v).encode()).hexdigest()[:16]
+
+
+def restale(rev, tools, manuals):
+    """人の確認（verified・applied）のあとに内容が変わった項目は、確認済みの表示を外す（stale）。
+    内容が確認したときと同じに戻れば（元に戻す等）また有効になる。"""
+    cur = targets(tools, manuals)
+    ch = 0
+    for r in rev.values():
+        if r.get("st") not in ("verified", "applied") or not r.get("h"):
+            continue
+        st = r["key"] not in cur or hsh(cur[r["key"]][1]) != r["h"]
+        if bool(r.get("stale")) != st:
+            r["stale"] = st
+            ch += 1
+    return ch
+
+
 def cmd_scan():
     tools, manuals, rev = kdb.load("tools"), kdb.load("manuals"), kdb.load("review") if os.path.exists(kdb.plain_path("review")) else {}
     t0, m0 = head("tools"), head("manuals")
@@ -202,10 +221,12 @@ def cmd_scan():
             put_target(tools, manuals, key, b)
         n += 1
         print("確認待ち %s  %s  %s" % (rid, title, "・".join(rev[rid]["flags"])))
+    st = restale(rev, tools, manuals)
     if n:
         # 追加された rx / organ / renal / manual は、元がないため put_target では入らない：確認待ちの after にだけ残す
         kdb.save("tools", tools)
         kdb.save("manuals", manuals)
+    if n or st:
         kdb.save("review", rev)
     print("確認待ちにした変更：%d件" % n)
 
@@ -218,7 +239,7 @@ def verify(key, by="", role="", memo=""):
         return False
     rev = kdb.load("review")
     rid = "v" + hashlib.sha1((key + now() + role).encode()).hexdigest()[:11]
-    rev[rid] = {"id": rid, "key": key, "title": cur[key][0], "st": "verified", "at": now(), "decidedAt": now(), "by": by, "role": role, "memo": memo}
+    rev[rid] = {"id": rid, "key": key, "title": cur[key][0], "st": "verified", "at": now(), "decidedAt": now(), "by": by, "role": role, "memo": memo, "h": hsh(cur[key][1])}
     kdb.save("review", rev)
     print("verified", rid, key)
     return True
@@ -249,6 +270,7 @@ def decide(rid, st, by="", role="", memo="", key=""):
         else:
             put_target(tools, manuals, r["key"], val)
         r["st"] = "applied"
+        r["h"] = hsh(val)
     elif st == "ng" and r["st"] == "pending":
         r["st"] = "rejected"
     elif st == "undo" and r["st"] == "applied":
@@ -264,6 +286,7 @@ def decide(rid, st, by="", role="", memo="", key=""):
         r["role"] = role
     if memo:
         r["memo"] = memo
+    restale(rev, tools, manuals)
     kdb.save("tools", tools)
     kdb.save("manuals", manuals)
     kdb.save("review", rev)
