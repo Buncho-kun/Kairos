@@ -20,6 +20,10 @@ seal の前に `scan` を実行する。scan は、前回公開した版（git �
   tools.ix.rules[*]    相互作用の判定
   tools.organ.list[*]  身体疾患と禁忌
   manuals[*]           身体対応（急ぐサイン・夜間・日中・共通・計算・本文）
+  tools.preg.drugs / cp.oral・lai・inj / bz.list / aed.list / kampo.list（要素ごと、src 以外）
+
+kdb.py seal は封をする前にこの scan を自動で実行する（KX_DIRECT=1 は医師が直接指示した修正だけ）。
+人の確認（verified・applied）は内容のハッシュを持ち、内容が変わると確認済みの表示が外れる（restale）。
 """
 import datetime
 import hashlib
@@ -48,6 +52,24 @@ def head(coll):
     return json.loads(kdb.dec_bytes(blob))
 
 
+# 一覧型の対象（要素ごとに id で比較。出典 src は比較しない）
+LISTS = {
+    "preg": ("preg", "drugs", "妊娠・授乳"),
+    "cpo": ("cp", "oral", "CP換算（内服）"),
+    "cpl": ("cp", "lai", "CP換算（持効性注射）"),
+    "cpi": ("cp", "inj", "CP換算（注射）"),
+    "bz": ("bz", "list", "BZ換算"),
+    "aed": ("aed", "list", "抗てんかん薬"),
+    "kampo": ("kampo", "list", "漢方薬"),
+}
+SKIP = ("src", "src2")
+
+
+def lget(tools, kind):
+    a, b, _ = LISTS[kind]
+    return tools.get(a, {}).get(b)
+
+
 def ix_key(r):
     return "|".join([",".join(sorted(map(str, r.get("a", [])))), ",".join(sorted(map(str, r.get("b", [])))), str(r.get("tag", ""))])
 
@@ -63,6 +85,10 @@ def targets(tools, manuals):
         out["ix:" + ix_key(r)] = ("相互作用：" + "・".join(map(str, r.get("a", []))) + " × " + "・".join(map(str, r.get("b", []))) + "（" + str(r.get("tag", "")) + "）", {k: r.get(k) for k in ("lv", "t", "a", "b", "tag", "pk")})
     for x in tools.get("organ", {}).get("list", []):
         out["organ:" + x["id"]] = ("身体疾患と禁忌：" + x.get("n", ""), {k: v for k, v in x.items() if k not in ("src", "src2")})
+    for kind, (a, b, lab) in LISTS.items():
+        for x in (tools.get(a, {}).get(b) or []):
+            if isinstance(x, dict) and x.get("id"):
+                out[kind + ":" + str(x["id"])] = (lab + "：" + str(x.get("n", x["id"])) + ("（" + str(x.get("b")) + "）" if x.get("b") else ""), {k: v for k, v in x.items() if k not in SKIP})
     for mid, m in manuals.items():
         out["manual:" + mid] = ("身体対応：" + (m.get("title") or mid), {k: m.get(k) for k in MN_F})
     return out
@@ -112,6 +138,19 @@ def put_target(tools, manuals, key, val):
         elif i is not None:
             keep = {k: L[i][k] for k in ("src", "src2") if k in L[i]}
             L[i] = dict(val, **keep)
+    elif kind in LISTS:
+        L = lget(tools, kind)
+        if L is None:
+            return
+        i = next((j for j, x in enumerate(L) if str(x.get("id")) == ident), None)
+        if val is None:
+            if i is not None:
+                L.pop(i)
+        elif i is None:
+            L.append(dict(val))
+        else:
+            keep = {k: L[i][k] for k in SKIP if k in L[i]}
+            L[i] = dict(val, **keep)
     elif kind == "manual":
         if val is None:
             manuals.pop(ident, None)
@@ -156,7 +195,8 @@ def note_for(tools, manuals, key, t0=None, m0=None):
     def cl_of(T, M):
         if kind == "manual":
             return (M or {}).get(ident, {}).get("changelog") or []
-        return (T or {}).get({"rx": "rx", "renal": "renal", "ix": "ix", "organ": "organ"}[kind], {}).get("changelog") or []
+        top = LISTS[kind][0] if kind in LISTS else {"rx": "rx", "renal": "renal", "ix": "ix", "organ": "organ"}[kind]
+        return (T or {}).get(top, {}).get("changelog") or []
 
     try:
         olds = {json.dumps(c, sort_keys=True, ensure_ascii=False) for c in cl_of(t0, m0)}
@@ -185,15 +225,66 @@ def restale(rev, tools, manuals):
     return ch
 
 
+def check(tools, t0):
+    """データ更新時の自動点検（警告のみ。公開の保留は scan の確認待ちが担う）"""
+    W = []
+    L, L0 = tools.get("rx", {}).get("list", []), (t0 or {}).get("rx", {}).get("list", [])
+    if len(L) < len(L0):
+        W.append("薬の検索の件数が減っています（%d → %d）" % (len(L0), len(L)))
+    ids = [x.get("id") for x in L]
+    dup = sorted({i for i in ids if ids.count(i) > 1})
+    if dup:
+        W.append("薬の検索で id が重複：" + ", ".join(dup))
+    seen = {}
+    for x in L:
+        for b in re.split(r"[、,]", str(x.get("b", ""))):
+            b = b.strip()
+            if b:
+                seen.setdefault(b, []).append(x["id"])
+    for b, xs in seen.items():
+        if len(xs) > 1:
+            W.append("商品名「%s」が複数の製剤に重複：%s" % (b, ", ".join(xs)))
+    ixids = {d.get("id") for d in tools.get("ix", {}).get("drugs", [])}
+    for x in L:
+        if x.get("ix") and x["ix"] not in ixids:
+            W.append("薬の検索 %s の相互作用ID %s が見つかりません" % (x["id"], x["ix"]))
+        if not x.get("jc"):
+            W.append("薬の検索 %s に原典（JAPICコード）がありません" % x["id"])
+        if not x.get("dose"):
+            W.append("薬の検索 %s に用量情報がありません" % x["id"])
+    for lst in ("oral", "lai", "inj"):
+        for r in tools.get("cp", {}).get(lst, []):
+            if not isinstance(r.get("eq"), (int, float)) or r["eq"] <= 0:
+                W.append("CP換算 %s の換算値が不正" % r.get("id"))
+    for r in tools.get("bz", {}).get("list", []):
+        if not isinstance(r.get("eq"), (int, float)) or r["eq"] <= 0:
+            W.append("BZ換算 %s の換算値が不正" % r.get("id"))
+    return W
+
+
 def cmd_scan():
     tools, manuals, rev = kdb.load("tools"), kdb.load("manuals"), kdb.load("review") if os.path.exists(kdb.plain_path("review")) else {}
     t0, m0 = head("tools"), head("manuals")
     old, new = targets(t0, m0), targets(tools, manuals)
+    # 承認ジョブが反映・取り消しした内容は、承認済みなので確認待ちにしない
+    ok_h = {}
+    for r in rev.values():
+        if r.get("st") == "applied" and r.get("h"):
+            ok_h.setdefault(r["key"], set()).add(r["h"])
+        if r.get("st") == "undone" and r.get("hb"):
+            ok_h.setdefault(r["key"], set()).add(r["hb"])
     n = 0
     for key in sorted(set(old) | set(new)):
         b = old.get(key, (None, None))[1]
         a = new.get(key, (None, None))[1]
         if flat(b) == flat(a):
+            continue
+        if a is not None and hsh(a) in ok_h.get(key, ()):
+            continue
+        if any(r.get("st") == "pending" and r.get("key") == key and flat(r.get("after")) == flat(a) for r in rev.values()):
+            # 同じ変更がすでに確認待ち：重複して作らず、公開版に戻すだけ
+            put_target(tools, manuals, key, b) if b is not None else put_target(tools, manuals, key, None)
+            n += 1
             continue
         title = (new.get(key) or old.get(key))[0]
         rid = hashlib.sha1((key + flat(a) + now()).encode()).hexdigest()[:12]
@@ -217,10 +308,14 @@ def cmd_scan():
                 tools["organ"]["list"].append(next(x for x in t0["organ"]["list"] if x["id"] == ident))
             elif kind == "manual":
                 manuals[ident] = m0[ident]
+            elif kind in LISTS:
+                lget(tools, kind).append(next(x for x in lget(t0, kind) if str(x.get("id")) == ident))
         else:
             put_target(tools, manuals, key, b)
         n += 1
         print("確認待ち %s  %s  %s" % (rid, title, "・".join(rev[rid]["flags"])))
+    for w in check(tools, t0):
+        print("点検：" + w)
     st = restale(rev, tools, manuals)
     if n:
         # 追加された rx / organ / renal / manual は、元がないため put_target では入らない：確認待ちの after にだけ残す
@@ -229,6 +324,7 @@ def cmd_scan():
     if n or st:
         kdb.save("review", rev)
     print("確認待ちにした変更：%d件" % n)
+    return n
 
 
 def verify(key, by="", role="", memo=""):
@@ -262,7 +358,7 @@ def decide(rid, st, by="", role="", memo="", key=""):
                 tools["rx"]["list"].append(dict({"id": ident}, **{k: v for k, v in val.items() if v is not None}))
             elif kind == "renal":
                 tools["renal"]["drugs"].append({"id": ident, "n": r["title"].split("：", 1)[-1], "r": val["r"]})
-            elif kind == "ix":
+            elif kind == "ix" or kind in LISTS:
                 put_target(tools, manuals, r["key"], val)
             elif kind == "manual":
                 print("身体対応の新規作成は自動では反映しません（Claude に依頼）:", rid)
@@ -276,6 +372,7 @@ def decide(rid, st, by="", role="", memo="", key=""):
     elif st == "undo" and r["st"] == "applied":
         put_target(tools, manuals, r["key"], r["before"])
         r["st"] = "undone"
+        r["hb"] = hsh(r["before"])
     else:
         print("この状態では処理しません:", rid, r["st"], st)
         return False

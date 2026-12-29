@@ -301,6 +301,12 @@ def cmd_open():
 
 
 def cmd_seal():
+    # 用量・禁忌などは公開版（git HEAD）との差を確認待ちに移してから封をする（承認してから反映）。
+    # 医師が直接指示した修正だけは KX_DIRECT=1 で直接反映できる（自動更新では使わない）。
+    if os.environ.get("KX_DIRECT") != "1" and os.path.exists(plain_path("tools")):
+        import review  # noqa: E402
+
+        review.cmd_scan()
     hp = os.path.join(PLAIN, ".hash")
     old = json.load(open(hp)) if os.path.exists(hp) else {}
     changed = []

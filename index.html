@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kairos（カイロス）</title>
+<title>Kairos（カイロス） v2026.12.29</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
@@ -3091,9 +3091,10 @@ textarea {
 .ixs-r.und b { color: var(--caution); }
 .gdose { margin: 4px 0; }
 .gdose > b { display: inline-block; min-width: 4em; }
-.gdr { display: grid; grid-template-columns: minmax(7em, 1fr) auto; gap: 0 10px; padding: 3px 0; border-top: 1px dashed var(--rule); font-size: calc(12.5px * var(--fs)); }
+.gsd { grid-template-columns: minmax(0, 1fr); }
+.gdr { display: grid; grid-template-columns: minmax(6em, 1fr) minmax(0, 1.3fr); gap: 0 10px; padding: 3px 0; border-top: 1px dashed var(--rule); font-size: calc(12.5px * var(--fs)); }
 .gdr .gdh { font-weight: 600; }
-.gdr .gdn { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gdr .gdn { font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
 .gdr .gdt { grid-column: 1 / -1; color: var(--sub); font-size: calc(11.5px * var(--fs)); }
 .gdose summary { cursor: pointer; color: var(--accent); font-size: calc(12px * var(--fs)); }
 .qwrap { position: relative; display: block; }
@@ -3103,6 +3104,14 @@ textarea {
 .qwrap > input:placeholder-shown + .qclr { display: none; }
 .ttoc-u { position: absolute; bottom: 6px; right: 6px; width: 30px; height: 26px; border: 0; background: none; color: var(--sub); font-size: 15px; cursor: pointer; }
 .ttoc-h small { font-weight: 400; color: var(--sub); margin-left: 6px; font-size: 11px; }
+.gsch { margin: 6px 0 4px; font-size: calc(12.5px * var(--fs)); color: var(--caution); font-weight: 600; }
+.gsrel { margin-top: 6px; }
+.gsrel summary { cursor: pointer; color: var(--accent); font-size: calc(12.5px * var(--fs)); }
+.gch .rxg small { display: block; font-weight: 400; font-size: 11px; color: var(--sub); }
+.rx-gb { display: block; font-weight: 400; color: var(--sub); font-size: 11.5px; }
+.tot.part { box-shadow: inset 0 0 0 1px var(--caution); }
+.tot.part .k { color: var(--caution); }
+.brand h1 .ver { font-size: 10.5px; font-weight: 500; color: var(--sub); margin-left: 5px; letter-spacing: 0; font-family: ui-monospace, Menlo, monospace; vertical-align: 1px; }
 .rx-grp { margin: 6px 0 10px; padding: 6px 0 0 8px; border-left: 3px solid var(--accent); }
 .rx-grp > .lbl, .lbl.rx-sib { margin: 12px 2px 4px; }
 .rx-d { margin:4px 0 8px; padding-left:8px; border-left:3px solid var(--rule); }
@@ -3633,7 +3642,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
 <div class="app" id="app">
 <header class="top">
   <div class="wrap">
-    <div class="brand"><h1>Kairos</h1><span class="run" id="run">読み込み中…</span><button type="button" class="ptbtn" id="ptbtn" hidden title="評価尺度・換算・相互作用・CCr・過量服薬の入力を消して次の患者へ">入力あり<b>次の患者へ</b></button><button type="button" class="gear gsbtn" id="gsbtn" aria-label="まとめて検索" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20.5" y1="20.5" x2="16" y2="16"/></svg></button><button type="button" class="gear" id="gear" aria-label="設定" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button></div>
+    <div class="brand"><h1>Kairos<small class="ver" id="ver"></small></h1><span class="run" id="run">読み込み中…</span><button type="button" class="ptbtn" id="ptbtn" hidden title="評価尺度・換算・相互作用・CCr・過量服薬の入力を消して次の患者へ">入力あり<b>次の患者へ</b></button><button type="button" class="gear gsbtn" id="gsbtn" aria-label="まとめて検索" aria-haspopup="dialog"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20.5" y1="20.5" x2="16" y2="16"/></svg></button><button type="button" class="gear" id="gear" aria-label="設定" aria-pressed="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button></div>
     <div class="feedbar" id="gbar" hidden><div class="seg" id="gseg" role="group" aria-label="地域"></div></div>
     <div class="feedbar" id="feedbar">
       <div class="seg" id="seg" role="group" aria-label="種類"></div>
@@ -3896,12 +3905,16 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (inList) out += "</ul>";
     return out;
   }
+  /* アプリのバージョン（画面のコードを更新したら上げる。データの毎朝の更新では変えない） */
+  const KX_VER = "2026.12.29";
+  document.title = "Kairos（カイロス） v" + KX_VER;
+  if ($("ver")) $("ver").textContent = "v" + KX_VER;
   function fmtTime(iso) {
     if (!iso) return "";
     const d = new Date(iso);
     if (isNaN(d)) return String(iso);
     const p = (n) => String(n).padStart(2, "0");
-    return d.getMonth() + 1 + "/" + d.getDate() + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+    return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + " " + p(d.getHours()) + ":" + p(d.getMinutes());
   }
   const AREA_SHORT = {
     気分障害: "気分",
@@ -3953,7 +3966,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (!iso) return "";
     const d = new Date(iso);
     if (isNaN(d)) return String(iso);
-    return d.getMonth() + 1 + "/" + d.getDate();
+    return d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
   }
   function arr(x) {
     return Array.isArray(x) ? x : [];
@@ -7560,8 +7573,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       '<div class="r2"><label class="fl">開始<select class="tsel" id="night-st">' + hopt(nc.st) + '</select></label><label class="fl">終了<select class="tsel" id="night-en">' + hopt(nc.en) + "</select></label></div>" +
       '<label class="frow ck"><input type="checkbox" id="night-we"' + (nc.we ? " checked" : "") + ">土日・祝日は終日夜間にする</label></div></section>" +
       '<section class="panel"><h2>ツールの結果のコピー形式</h2><div class="pb"><label class="fl">形式<select class="tsel" id="copyfmt">' +
-      [["plain", "カルテ用（記号なし・詳細）"], ["short", "カルテ用（簡潔）"], ["md", "Markdown（資料作成用）"]]
-        .map((o) => '<option value="' + o[0] + '"' + (lsGet("pu-copyfmt", "plain") === o[0] ? " selected" : "") + ">" + o[1] + "</option>")
+      [["short", "カルテ用（簡潔）"], ["plain", "カルテ用（詳細）"], ["md", "Markdown（資料作成用）"]]
+        .map((o) => '<option value="' + o[0] + '"' + (lsGet("pu-copyfmt", "short") === o[0] ? " selected" : "") + ">" + o[1] + "</option>")
         .join("") +
       '</select></label><p class="note">CCr・換算・相互作用・評価尺度のコピーに使います。簡潔では「注意」区分の個別の内容を省きますが、禁忌・要注意・未収載・評価範囲・入力値は残します。</p></div></section>';
     const lay = lsGet("pu-layout", "auto");
@@ -8100,6 +8113,25 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (!(r.v > 0)) return "0より大きい値を入力";
     return "";
   }
+  /* 換算の状態：未入力の行・換算できない行を数え、合計が確定したように見せない */
+  function convState(rows, val, D) {
+    const empty = [],
+      uncon = [];
+    rows.forEach((r) => {
+      const m = numP(r.mg);
+      const nm = (D[r.d] || {}).n || r.d;
+      if (m.v == null) empty.push(nm);
+      else if (!m.e && m.v > 0 && !isFinite(val(r))) uncon.push(nm);
+    });
+    return { empty, uncon, partial: empty.length > 0 || uncon.length > 0 };
+  }
+  function convMsg(st, n, unit) {
+    if (!n) return st.uncon.length ? "換算できない薬があります：" + st.uncon.join("、") + "（換算表に係数がない、または投与間隔が未選択）" : "用量を入れると計算します";
+    const L = [n > 1 ? n + "剤の合計" : "1剤の換算"];
+    if (st.empty.length) L.push("用量が未入力の薬 " + st.empty.length + "剤（" + st.empty.join("、") + "）は合計に含めていません");
+    if (st.uncon.length) L.push("換算できない薬：" + st.uncon.join("、"));
+    return L.join("。");
+  }
   function cpUpdate() {
     let tot = 0,
       n = 0,
@@ -8140,16 +8172,15 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       if (cv0) cv0.innerHTML = '<span class="note">入力を直すと表示します。</span>';
       return;
     }
-    out.className = "tot" + (tot >= 1000 ? " warn" : "");
+    const st = convState(S.cp.rows, cpVal, CPD);
+    S.cp.st = st;
+    out.className = "tot" + (tot >= 1000 ? " warn" : "") + (n && st.partial ? " part" : "");
     out.innerHTML =
-      '<span class="k">合計（クロルプロマジン換算）</span><span class="v">' +
+      '<span class="k">合計（クロルプロマジン換算）' + (n && st.partial ? "・暫定" : "") + '</span><span class="v">' +
       (n ? fmtN(tot, 0) : "—") +
       "<small> mg/日</small></span>" +
-      (tot >= 1000
-        ? '<span class="s">1,000 mg/日以上。大量投与として見直しの対象になりやすい量です。</span>'
-        : n > 1
-          ? '<span class="s">' + n + "剤の合計</span>"
-          : '<span class="s">用量を入れると計算します</span>');
+      '<span class="s">' + esc(convMsg(st, n)) + "</span>" +
+      (tot >= 1000 ? '<span class="s">1,000 mg/日以上。大量投与として見直しの対象になりやすい量です。</span>' : "");
     const cv = $("cp-conv"),
       t = CPD[S.cp.tg];
     if (!cv) return;
@@ -8224,7 +8255,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         );
     });
     if (S.cp.bad) return "## CP換算（稲垣＆稲田）\n- 計算していません：用量を読めない行が " + S.cp.bad + " 行あります";
-    L.push("- **合計 CP " + fmtN(S.cp.tot || 0, 0) + " mg/日**");
+    L.push("- **合計 CP " + fmtN(S.cp.tot || 0, 0) + " mg/日**" + (S.cp.st && S.cp.st.partial ? "（暫定）" : ""));
+    if (S.cp.st && S.cp.st.empty.length) L.push("- 用量が未入力で合計に含めていない薬：" + S.cp.st.empty.join("、"));
+    if (S.cp.st && S.cp.st.uncon.length) L.push("- 換算できない薬：" + S.cp.st.uncon.join("、"));
     const t = CPD[S.cp.tg];
     if (t && S.cp.n) {
       const mg = (S.cp.tot / 100) * t.eq;
@@ -8424,13 +8457,15 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       if (cv0) cv0.innerHTML = '<span class="note">入力を直すと表示します。</span>';
       return;
     }
+    const st = convState(S.bz.rows, bzVal, BZD);
+    S.bz.st = st;
     if (out) {
-      out.className = "tot";
+      out.className = "tot" + (n && st.partial ? " part" : "");
       out.innerHTML =
-        '<span class="k">合計（ジアゼパム換算）</span><span class="v">' +
+        '<span class="k">合計（ジアゼパム換算）' + (n && st.partial ? "・暫定" : "") + '</span><span class="v">' +
         (n ? fmtN(tot, 1) : "—") +
         '<small> mg/日</small></span><span class="s">' +
-        (n > 1 ? n + "剤の合計" : "用量を入れると計算します") +
+        esc(convMsg(st, n)) +
         "</span>";
     }
     const cv = $("bz-conv"),
@@ -8462,7 +8497,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         );
     });
     if (S.bz.bad) return "## ベンゾジアゼピン等価換算（ジアゼパム換算）\n- 計算していません：用量を読めない行が " + S.bz.bad + " 行あります";
-    L.push("- **合計 ジアゼパム換算 " + fmtN(S.bz.tot || 0, 1) + " mg/日**");
+    L.push("- **合計 ジアゼパム換算 " + fmtN(S.bz.tot || 0, 1) + " mg/日**" + (S.bz.st && S.bz.st.partial ? "（暫定）" : ""));
+    if (S.bz.st && S.bz.st.empty.length) L.push("- 用量が未入力で合計に含めていない薬：" + S.bz.st.empty.join("、"));
+    if (S.bz.st && S.bz.st.uncon.length) L.push("- 換算できない薬：" + S.bz.st.uncon.join("、"));
     const t = BZD[S.bz.tg];
     if (t && S.bz.n)
       L.push(
@@ -9033,12 +9070,11 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   function ixMarkdown() {
     const sel = S.ix.sel,
       un = S.ix.un || [];
-    const L = ["## 相互作用チェック", "- 薬：" + sel.map((id) => IXM[id].n).join("、")];
-    if (un.length) L.push("- データベース未収載で評価していない薬：" + un.join("、"));
+    const L = ["## 相互作用チェック", "- 薬：" + sel.map((id) => IXM[id].n).join("、") + (un.length ? "（データベース未収載で評価していない薬：" + un.join("、") + "）" : "")];
     if (sel.length + un.length > 1) {
       const Z = ixScope(sel, un);
-      L.push("- 入力した薬：" + Z.N + "剤、全組み合わせ：" + Z.tot + "組（データベースで検索 " + Z.db + "組" + (Z.und ? "、未収載のため評価不能 " + Z.und + "組" : "") + "）");
-      L.push("- 併用禁忌：" + Z.P.ci.length + "組" + (Z.P.ci.length ? "（" + Z.P.ci.join("、") + "）" : "") + "、要注意：" + Z.P.major.length + "組、注意：" + Z.P.mod.length + "組、登録データに記載なし：" + Z.P.none.length + "組" + (Z.P.none.length ? "（" + Z.P.none.join("、") + "）" : ""));
+      L.push("- 全組み合わせ " + Z.tot + "組（データベースで検索 " + Z.db + "組" + (Z.und ? "、未収載のため評価不能 " + Z.und + "組" : "") + "）");
+      L.push("- 併用禁忌 " + Z.P.ci.length + "組・要注意 " + Z.P.major.length + "組・注意 " + Z.P.mod.length + "組・登録データに記載なし " + Z.P.none.length + "組" + (Z.P.none.length ? "（" + Z.P.none.join("、") + "）" : ""));
     }
     if (sel.length === 1) {
       const d = IXM[sel[0]];
@@ -9063,6 +9099,51 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     return L.join("\n");
   }
 
+  /* カルテ用・簡潔：重複を省き、禁忌・要注意・例外条件・未収載・未評価・評価範囲の限界は残す */
+  function ixShort() {
+    const sel = S.ix.sel,
+      un = S.ix.un || [];
+    const ex = (t) => {
+      const m = String(t || "").match(/[^。]*(除く|場合|例外|ただし)[^。]*。?/);
+      return m ? "：" + m[0].trim() : "";
+    };
+    const L = ["【相互作用確認】"];
+    if (sel.length === 1 && !un.length) {
+      const d = IXM[sel[0]];
+      L.push("対象：" + d.n + "（1剤で、登録された薬との組み合わせを確認）");
+      const P = { ci: [], major: [] };
+      IX.forEach((o) => {
+        if (o.id === d.id) return;
+        const fs = pairFind(d.id, o.id);
+        const f = fs.find((x) => x.lv === "ci") || fs.find((x) => x.lv === "major");
+        if (f) P[f.lv].push(o.n + (f.tag ? "（" + f.tag + "）" : ""));
+      });
+      L.push("併用禁忌：" + (P.ci.join("、") || "登録なし"));
+      if (P.major.length) L.push("要注意：" + P.major.join("、"));
+    } else {
+      const Z = ixScope(sel, un);
+      L.push("対象" + Z.N + "剤（" + sel.map((id) => IXM[id].n).concat(un).join("、") + "）・全" + Z.tot + "組中" + Z.db + "組検索");
+      const lines = { ci: [], major: [] };
+      for (let i = 0; i < sel.length; i++)
+        for (let j = i + 1; j < sel.length; j++) {
+          const fs = pairFind(sel[i], sel[j]);
+          ["ci", "major"].forEach((lv) => {
+            const f = fs.find((x) => x.lv === lv);
+            if (f && (lv === "ci" || !fs.some((x) => x.lv === "ci"))) lines[lv].push(IXM[sel[i]].n + "＋" + IXM[sel[j]].n + (f.tag ? "（" + f.tag + "）" : "") + ex(f.t));
+          });
+        }
+      allFind(sel)
+        .filter((x) => x.grp && (x.lv === "ci" || x.lv === "major"))
+        .forEach((x) => lines[x.lv].push(x.tag + ex(x.t)));
+      L.push("併用禁忌：" + (lines.ci.join("、") || "なし"));
+      if (lines.major.length) L.push("要注意：" + lines.major.join("、"));
+      if (Z.P.mod.length) L.push("注意：" + Z.P.mod.length + "組");
+      L.push("登録情報なし：" + Z.P.none.length + "組");
+      if (un.length) L.push("未収載薬：" + un.join("、") + "（" + Z.und + "組未評価）");
+    }
+    L.push("※収載範囲内の確認。網羅的な評価ではない（該当なしは安全を意味しない）。");
+    return L.join("\n");
+  }
   let RENAL = [];
   function toolsApply(id, d) {
     if (!d) return;
@@ -9368,7 +9449,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     return { err, warn, miss, used: { a, w, c, h } };
   }
   /* 表示：境界付近では桁を増やし、閾値との関係を明示する */
-  window.KX_T = Object.assign(window.KX_T || {}, { rnIn: (r, v) => rnIn(r, v), renal: () => RENAL, ccrCheck: (c) => ccrCheck(c), num: (x) => num(x), scReport: (id) => scReport(DXSC[id]) });
+  window.KX_T = Object.assign(window.KX_T || {}, { rnIn: (r, v) => rnIn(r, v), renal: () => RENAL, ccrCheck: (c) => ccrCheck(c), num: (x) => num(x), scReport: (id) => scReport(DXSC[id]), rxList: () => rxAll().filter((x) => x.mono).map((x) => ({ id: x.id, b: x.b, g: x.g, ik: x.ik })), route: (id) => rxRoute(rxAll().find((x) => x.id === id)), firstDose: (id) => { const x = arr((TD.rx || {}).list).find((y) => y.id === id); const d = x && arr(x.dose)[0]; return d ? (d.s ? "開始 " + d.s : d.mx ? "上限 " + d.mx : String(d.t).slice(0, 20)) : ""; }, cpName: (id) => (CPD[id] ? CPD[id].n + " " + CPD[id].b + " " + (CPD[id].wk || "") : "") });
   function ccrShow(v) {
     let d = 1,
       t = fmtN(v, d);
@@ -11824,7 +11905,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   function rxIxHTML(x) {
     const d = x.ix && IXM[x.ix];
-    if (!d) return "";
+    if (!d) return '<div class="pg-h">相互作用ツールでの判定</div><p class="note">相互作用ツールにはこの薬のデータが未収載です（組み合わせの判定はできません）。上の電子添文の併用禁忌・併用注意と、薬剤師の確認で判断してください。</p>';
     const P = { ci: [], major: [] };
     IX.forEach((o) => {
       if (o.id === d.id) return;
@@ -11911,11 +11992,33 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const mk = /「([^」]+)」|"([^"]+)"/.exec(r);
     return { form: qForm(r.replace(/「[^」]*」/g, "")), str: st ? st[1] + st[2].toLowerCase().replace("µ", "μ") : "", strN: st ? st[1] : "", maker: mk ? mk[1] || mk[2] : "" };
   }
-  function rxSearchHTML(all, q, okC) {
-    const I = rxQInfo(S.rx.q);
-    const qi = ingKey(q);
-    let xs = all.filter((x) => okC(x) && x.key.indexOf(q) >= 0);
-    if (!xs.length) return '<p class="note">見つかりませんでした。商品名か一般名の一部で探してください（ひらがな可）。</p>';
+  /* ===== 薬の照合（共通）：薬の検索・まとめて検索・ほかのツールへの引き継ぎが同じ結果を使う =====
+     main：検索語に一致した製剤（商品名の完全一致 → 剤形 → 規格の順に絞る）
+     pick：一つに決まるときの製剤（決まらなければ null。代表薬の用量で代替しない）
+     sib ：関連製剤（同じ有効成分グループの別製剤。用法・用量・適応は製剤ごとに異なる） */
+  function rxFormLabel(x) {
+    const F = rxForms(x);
+    if (F.has("lai")) return "持続性注射剤（LAI）" + (/(\d+)週/.exec(x.sub || x.g || "") ? "・" + /(\d+)週/.exec(x.sub || x.g)[1] + "週ごと" : "");
+    if (F.has("inj")) return "注射剤";
+    if (F.has("patch")) return "貼付剤";
+    if (F.has("sr") && !F.has("tab") && !F.has("od")) return "内服・徐放剤";
+    return "内服薬";
+  }
+  function rxRoute(x) {
+    const F = rxForms(x);
+    return F.has("lai") || F.has("inj") ? "注射" : F.has("patch") ? "経皮" : "内服";
+  }
+  function drugMatch(raw, okC, all) {
+    okC = okC || (() => true);
+    all = all || rxAll();
+    const q = drugQ(raw),
+      I = rxQInfo(raw),
+      qi = ingKey(q),
+      rq = String(raw || "").trim();
+    const R = { raw: rq, q, I, main: [], sib: [], rest: [], notes: [], pick: null, formMiss: false, strMiss: false };
+    if (!q) return R;
+    let xs = all.filter((x) => okC(x) && (x.key.indexOf(q) >= 0 || x.ik === qi));
+    if (!xs.length) return R;
     const toks = (x) => String(x.b || "").split(/[、,]/).map((t) => toKata(t.trim()));
     const exact = (x) => x.ik === qi || toKata(rxBase(x.g)) === q || toks(x).some((t) => t === q);
     const rk = (x) => (exact(x) ? 0 : x.nk.indexOf(q) === 0 || toKata(x.b).indexOf(q) === 0 ? 1 : x.nk.indexOf(q) >= 0 ? 2 : 3) * 2 + (x.mono ? 0 : 1);
@@ -11923,40 +12026,61 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     let main = xs.filter(exact);
     if (!main.length) main = xs.slice();
     let rest = xs.filter((x) => main.indexOf(x) < 0);
-    const notes = [];
     if (I.form) {
       const fm = main.filter((x) => formOk(x, I.form));
       if (fm.length) {
         rest = main.filter((x) => fm.indexOf(x) < 0).concat(rest);
         main = fm;
-      } else notes.push("指定した剤形（" + FORM_L[I.form] + "）に一致する製剤は収載されていません。同じ名前で見つかった製剤を表示しています。剤形を確かめてください。");
+      } else {
+        R.formMiss = true;
+        const fl = [...new Set(main.map(rxFormLabel))].join("・");
+        R.notes.push("「" + rq + "」に一致する剤形（" + FORM_L[I.form] + "）は収載されていません。以下は同じ名前で見つかった" + fl + "の情報です。投与経路と剤形を確認してください。");
+      }
     }
     const ings = new Set(main.map((x) => x.ik));
-    const sib = all.filter((x) => x.mono && main.indexOf(x) < 0 && ings.has(x.ik) && okC(x));
-    rest = rest.filter((x) => sib.indexOf(x) < 0);
+    R.sib = all.filter((x) => x.mono && main.indexOf(x) < 0 && ings.has(x.ik) && okC(x));
+    rest = rest.filter((x) => R.sib.indexOf(x) < 0);
     if (I.strN) {
       const has = main.some((x) => {
         const ns = String(x.nm || "").match(/\d+(?:\.\d+)?/g) || [];
         return !x.nm || ns.indexOf(I.strN) >= 0;
       });
-      if (!has) notes.push("入力した規格（" + I.str + "）は、収載している製剤の販売名にありません。規格を確かめてください。");
+      if (!has) {
+        R.strMiss = true;
+        R.notes.push("「" + rq + "」に一致する規格（" + I.str + "）は収載されていません。入力した規格を確認してください。");
+      }
     }
-    if (I.maker) notes.push("メーカー名（" + I.maker + "）は区別していません。内容は先発品などの電子添文によるもので、後発品は適応・剤形・規格が異なることがあります。");
+    if (I.maker) R.notes.push("メーカー名（" + I.maker + "）は区別していません。内容は先発品などの電子添文によるもので、後発品は適応・剤形・規格が異なることがあります。");
+    R.main = main;
+    R.rest = rest;
+    const mono = main.filter((x) => x.mono);
+    R.pick = mono.length === 1 ? mono[0] : null;
+    return R;
+  }
+  /* 製剤グループの呼び方：有効成分名が同じなら「剤形・製品違い」、塩・エステルなどが違えば「関連製剤」。件数は製剤数と一致しないことがあるので出さない */
+  function rxGrpLabel(g) {
+    const bs = new Set(g.map((x) => toKata(rxBase(x.g))));
+    return esc(rxBase(g[0].g)) + (bs.size === 1 ? "（剤形・製品違い）" : "（関連製剤）") + '<small class="rx-gb">' + esc(g.map((x) => x.b).join("／")) + "</small>";
+  }
+  function rxSearchHTML(all, q, okC) {
+    const M = drugMatch(S.rx.q, okC, all);
+    if (!M.main.length) return '<p class="note">見つかりませんでした。商品名か一般名の一部で探してください（ひらがな可）。</p>';
+    let main = M.main;
+    if (S.rx.pin) {
+      const pi = main.findIndex((x) => x.id === S.rx.pin);
+      if (pi > 0) main = [main[pi]].concat(main.filter((_, i) => i !== pi));
+    }
     const grp = (a) => {
       const by = new Map();
       a.forEach((x) => (by.get(x.ik) || by.set(x.ik, []).get(x.ik)).push(x));
       return [...by.values()]
-        .map((g) =>
-          g.length > 1 && g.every((x) => x.mono)
-            ? '<div class="rx-grp"><div class="lbl">' + esc(rxBase(g[0].g)) + "（同一成分 " + g.length + "製剤）</div>" + g.map(rxCardHTML).join("") + "</div>"
-            : g.map(rxCardHTML).join(""),
-        )
+        .map((g) => (g.length > 1 && g.every((x) => x.mono) ? '<div class="rx-grp"><div class="lbl">' + rxGrpLabel(g) + "</div>" + g.map(rxCardHTML).join("") + "</div>" : g.map(rxCardHTML).join("")))
         .join("");
     };
-    let h = notes.map((t) => '<div class="notice warn">' + esc(t) + "</div>").join("");
-    h += '<p class="note">' + main.length + "件" + (I.form && !notes.length ? "（" + FORM_L[I.form] + "）" : "") + "</p>" + grp(main.slice(0, 40));
-    if (sib.length) h += '<div class="lbl rx-sib">同一成分のその他の製剤（剤形・用法・適応が異なることがあります）</div>' + sib.map(rxCardHTML).join("");
-    if (rest.length) h += '<div class="lbl rx-sib">ほかの候補</div>' + rest.slice(0, 30).map(rxCardHTML).join("") + (rest.length > 30 ? '<p class="note">ほか ' + (rest.length - 30) + " 件。名前を詳しく入れると絞り込めます。</p>" : "");
+    let h = M.notes.map((t) => '<div class="notice warn">' + esc(t) + "</div>").join("");
+    h += '<p class="note">' + main.length + "件" + (M.I.form && !M.formMiss ? "（" + FORM_L[M.I.form] + "）" : "") + "</p>" + grp(main.slice(0, 40));
+    if (M.sib.length) h += '<div class="lbl rx-sib">関連製剤（剤形・製品違いなど。用法・用量・適応は製剤ごとに異なります）</div>' + M.sib.map(rxCardHTML).join("");
+    if (M.rest.length) h += '<div class="lbl rx-sib">ほかの候補</div>' + M.rest.slice(0, 30).map(rxCardHTML).join("") + (M.rest.length > 30 ? '<p class="note">ほか ' + (M.rest.length - 30) + " 件。名前を詳しく入れると絞り込めます。</p>" : "");
     return h;
   }
   function rxHTML() {
@@ -12562,8 +12686,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   /* コピー形式：カルテ用は Markdown の記号（## > ** -）を使わない。内容（禁忌・未回答・未収載・入力値など）は形式で変えない */
   function fmtCopy(md) {
-    const f = lsGet("pu-copyfmt", "plain");
+    const f = lsGet("pu-copyfmt", "short");
     if (!md || f === "md") return md;
+    if (f === "short" && S.tool === "ix" && (S.ix.sel.length || (S.ix.un || []).length)) return ixShort();
     let L = String(md).split("\n");
     if (f === "short") {
       const nMod = L.filter((x) => /^- 【注意】/.test(x)).length;
@@ -12824,6 +12949,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     if (S.tab !== "tools") return;
     if (e.target.id === "rx-q") {
       S.rx.q = e.target.value;
+      S.rx.pin = "";
       const L = $("rx-list");
       if (L) L.innerHTML = rxListHTML();
     } else if (e.target.id === "ae-q") {
@@ -13226,7 +13352,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       String(n || "")
         .replace(/（[^）]*）/g, "")
         .trim();
-    const add = (n, b, tool, id) => {
+    const add = (n, b, tool, id, f) => {
       const k = ingKey(base(n));
       if (!k) return;
       let d = map.get(k);
@@ -13234,6 +13360,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       if (b && !d.b) d.b = b;
       if (b) d.kb = (d.kb || "") + " " + b;
       if (!d.tools[tool]) d.tools[tool] = id;
+      (d.tl = d.tl || {})[tool] = (d.tl[tool] || []).concat({ id, b: String(b || "") + " " + String(n || ""), f: f || "" });
       if (tool === "rx") (d.rx = d.rx || []).push(id);
     };
     arr((TD.rx || {}).list).forEach((x) => add(x.g, x.b, "rx", x.id));
@@ -13242,7 +13369,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       const m = /（([^）]*)）/.exec(x.n);
       add(x.n, m ? m[1] : "", "og", String(x.n).replace(/（[^）]*）/g, ""));
     });
-    CP_ORAL.concat(CP_LAI, CP_INJ).forEach((r) => add(r[1], r[2], "cp", r[0]));
+    CP_ORAL.forEach((r) => add(r[1], r[2], "cp", r[0], "oral"));
+    CP_LAI.forEach((r) => add(r[1], r[2], "cp", r[0], "lai"));
+    CP_INJ.forEach((r) => add(r[1], r[2], "cp", r[0], "inj"));
     BZ.forEach((r) => add(r[1], r[2], "bz", r[0]));
     IX.forEach((x) => add(x.n, x.b, "ix", x.id));
     RENAL.forEach((x) => {
@@ -13266,12 +13395,17 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         push("manual", Object.assign(hit, { id: m.id, t: m.title || m.label, sub: m.summary }));
     });
     const dw = gsWords(drugClean(q));
+    const M = drugMatch(q);
+    const mIds = new Set(M.main.map((x) => x.id));
     gsDrugs().forEach((d) => {
       const nm = d.n + " " + d.b + (d.kb || "");
       const ex = toKata(d.n) === drugQ(q) || String(d.kb || "").split(" ").some((t) => t && toKata(t) === drugQ(q));
       let hit = gsMatch(nm, [], words) || (dw.length && dw.join(" ") !== words.join(" ") ? gsMatch(nm, [], dw) : null);
+      const own = arr(d.rx).some((id) => mIds.has(id));
+      if (!hit && own) hit = { score: 0 };
       if (hit && ex) hit.score = (hit.score || 0) + 500;
-      if (hit) push("drug", Object.assign(hit, { d, t: d.n, sub: d.b, score: (hit.score || 0) + (d.rx ? 1 : 0) }));
+      if (hit && own) hit.score = (hit.score || 0) + 600;
+      if (hit) push("drug", Object.assign(hit, { d, t: d.n, sub: d.b, M: own ? M : null, score: (hit.score || 0) + (d.rx ? 1 : 0) }));
     });
     S.branches.forEach((b) => {
       const hit = gsMatch((b.title || "") + " " + (b.question || ""), branchSegs(b), words);
@@ -13356,11 +13490,10 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     return R;
   }
   const GS_TOOL_L = { ix: "相互作用", ccr: "腎機能", og: "身体疾患と禁忌", preg: "妊娠・授乳", cp: "CP換算", bz: "BZ換算" };
-  function gsRxHTML(ids) {
-    const L = arr((TD.rx || {}).list);
-    const xs = arr(ids).map((id) => L.find((x) => x.id === id)).filter(Boolean);
-    if (!xs.length) return "";
-    const x = xs.find((y) => !/（/.test(y.g)) || xs[0];
+  /* 一つの製剤の要約。表示する用量・適応・禁忌・詳細ボタンはすべてこの製剤のもの */
+  function gsRxHTML(x) {
+    if (!x) return "";
+    const xs = [x];
     const cut = (t, n) => (String(t).length > n ? String(t).slice(0, n) + "…" : String(t));
     const ds = arr(x.dose);
     let h = '<div class="gsrx">';
@@ -13368,6 +13501,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     h += "<p><b>種類</b>" + esc(x.cls) + (x.sub ? "（" + esc(x.sub) + "）" : "") + "</p>";
     h += "<p><b>適応</b>" + esc(cut(arr(x.ind).join("／"), 90)) + "</p>";
     /* 適応ごとの用量：開始量・上限量は電子添文の記載があるものだけ（記載がなければ「—」。独自に作らない） */
+    if (!ds.length) h += "<p><b>用量</b>この製剤の用量情報は未収載（ほかの製剤の用量では代替しません）</p>";
     if (ds.length) {
       const row = (d) =>
         '<div class="gdr"><span class="gdh">' + esc(d.h) + '</span><span class="gdn">' + (d.s ? "開始 " + esc(d.s) : "") + (d.s && d.mx ? "／" : "") + (d.mx ? "上限 " + esc(d.mx) : d.s ? "" : "—") + '</span><span class="gdt">' + esc(cut(d.t, 70)) + "</span></div>";
@@ -13376,7 +13510,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const ik = ingKey(x.g);
     const og = arr((TD.organ || {}).list).find((o) => ingKey(o.n) === ik);
     const adj = [];
-    if (RENAL.some((r) => ingKey(r.n) === ik)) adj.push("腎機能で用量調整・禁忌の区分あり（腎機能ツール）");
+    const rn = toolPick({ rx: arr((TD.rx || {}).list).filter((y) => ingKey(y.g) === ik).map((y) => y.id), tl: { ccr: RENAL.filter((r) => ingKey(r.n) === ik).map((r) => ({ id: r.id, b: r.n })) } }, "ccr", x);
+    if (rn) adj.push("腎機能で用量調整・禁忌の区分あり（腎機能ツール）");
     else if (og && og.rn) adj.push("腎障害：" + og.rn.t);
     if (og && og.hp) adj.push("肝障害：" + og.hp.t);
     if (adj.length) h += "<p><b>腎・肝</b>" + esc(cut(adj.join("。"), 110)) + "</p>";
@@ -13385,43 +13520,79 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     h += "</div>";
     return h;
   }
+  /* 他のツールへ引き継ぐ候補を、表示中の製剤に合わせて選ぶ（商品名の一致 → 剤形の一致）。合うものがなければ出さない */
+  function toolPick(d, t, x) {
+    let C = arr((d.tl || {})[t]);
+    if (!C.length) return null;
+    if (!x) return C.length === 1 ? C[0] : null;
+    const bt = String(x.b || "").split(/[、,・]/).map((v) => toKata(v.trim())).filter(Boolean);
+    const ct = (c) => String(c.b).split(/[、,・（）()\s]/).map((v) => toKata(v.trim())).filter(Boolean);
+    let hit = C.filter((c) => ct(c).some((v) => bt.indexOf(v) >= 0));
+    if (hit.length) return hit[0];
+    /* 別の製剤の商品名に一致する候補は、この製剤には使わない（例：ゼプリオンTRIにゼプリオンの換算を当てない） */
+    const L = arr((TD.rx || {}).list);
+    const ob = new Set();
+    arr(d.rx).forEach((id) => {
+      const y = L.find((z) => z.id === id);
+      if (y && y.id !== x.id) String(y.b || "").split(/[、,・]/).forEach((v) => v.trim() && ob.add(toKata(v.trim())));
+    });
+    C = C.filter((c) => !ct(c).some((v) => ob.has(v)));
+    if (!C.length) return null;
+    const lai = rxForms(x).has("lai"),
+      inj = rxForms(x).has("inj");
+    if (t === "cp") {
+      hit = C.filter((c) => c.f === (lai ? "lai" : inj ? "inj" : "oral"));
+      return hit.length === 1 ? hit[0] : null;
+    }
+    if (t === "ccr") return C.length === 1 && !/週|持効|持続/.test(C[0].b) === !lai ? C[0] : null;
+    return C.length === 1 ? C[0] : null;
+  }
+  const GS_TOOL_LV = { ix: "（成分として）", og: "（成分として）", preg: "（成分として）" };
+  function gsDrugRowHTML(r, words) {
+    const d = r.d,
+      M = r.M,
+      L = arr((TD.rx || {}).list),
+      xs = arr(d.rx).map((id) => L.find((y) => y.id === id)).filter(Boolean);
+    let x = null,
+      choose = false;
+    if (M) {
+      x = M.pick && xs.indexOf(xs.find((y) => y.id === M.pick.id)) >= 0 ? xs.find((y) => y.id === M.pick.id) : null;
+      if (!x) choose = xs.length > 1;
+    } else if (xs.length === 1) x = xs[0];
+    else if (xs.length > 1) choose = true;
+    const btn = (y, lab) => '<button type="button" class="rxg" data-gs="tool" data-tool="rx" data-v="' + esc(y.id) + '">' + lab + "</button>";
+    let h = '<div class="gsr gsd">';
+    if (M && M.notes.length) h += M.notes.map((t) => '<div class="notice warn">' + esc(t) + "</div>").join("");
+    if (x) {
+      h += '<span class="gt">' + gsMark(x.b.split("、")[0], words) + "<small>" + gsMark(rxBase(x.g), words) + "・" + esc(rxFormLabel(x)) + "</small></span>";
+      h += gsRxHTML(x);
+      h += '<span class="gch">' + btn(x, esc(x.b.split("、")[0]) + "の用法・適応・禁忌");
+    } else {
+      h += '<span class="gt">' + gsMark(r.t, words) + (r.sub ? "<small>" + gsMark(r.sub, words) + "</small>" : "") + "</span>";
+      if (choose)
+        h +=
+          '<p class="gsch">製剤を選んでください（用法・用量・適応は製剤ごとに異なります）</p><span class="gch">' +
+          xs.map((y) => btn(y, esc(y.b.split("、")[0]) + "<small>" + esc(rxFormLabel(y)) + "</small>")).join("");
+      else h += '<span class="gch">';
+    }
+    h +=
+      Object.keys(GS_TOOL_L)
+        .map((t) => {
+          const c = choose && t !== "ix" && t !== "og" && t !== "preg" ? null : toolPick(d, t, x);
+          return c ? '<button type="button" data-gs="tool" data-tool="' + t + '" data-v="' + esc(c.id) + '">' + GS_TOOL_L[t] + (GS_TOOL_LV[t] || "") + "</button>" : "";
+        })
+        .join("") + "</span>";
+    const others = x ? xs.filter((y) => y !== x) : [];
+    if (others.length) h += '<details class="gsrel"><summary>関連製剤 ' + others.length + "（剤形・製品違いなど）</summary>" + '<span class="gch">' + others.map((y) => btn(y, esc(y.b.split("、")[0]) + "<small>" + esc(rxFormLabel(y)) + "</small>")).join("") + "</span></details>";
+    return h + "</div>";
+  }
   function gsRowHTML(g, r, words) {
     const snip = r.snip
       ? '<span class="gx">' + gsMark(r.snip, words) + "</span>"
       : r.sub
         ? '<span class="gx">' + esc(String(r.sub).slice(0, 90)) + "</span>"
         : "";
-    if (g === "drug")
-      return (
-        '<div class="gsr gsd"><span class="gt">' +
-        gsMark(r.t, words) +
-        (r.sub ? "<small>" + gsMark(r.sub, words) + "</small>" : "") +
-        "</span>" +
-        gsRxHTML(r.d.rx) +
-        '<span class="gch">' +
-        arr(r.d.rx)
-          .map((id) => {
-            const x = arr((TD.rx || {}).list).find((y) => y.id === id);
-            if (!x) return "";
-            const m = /（([^）]*)）/.exec(x.g);
-            return '<button type="button" class="rxg" data-gs="tool" data-tool="rx" data-v="' + esc(id) + '">' + (m ? esc(m[1]) + "の" : "") + "用法・適応・禁忌</button>";
-          })
-          .join("") +
-        Object.keys(GS_TOOL_L)
-          .filter((t) => r.d.tools[t])
-          .map(
-            (t) =>
-              '<button type="button" data-gs="tool" data-tool="' +
-              t +
-              '" data-v="' +
-              esc(r.d.tools[t]) +
-              '">' +
-              GS_TOOL_L[t] +
-              "</button>",
-          )
-          .join("") +
-        "</span></div>"
-      );
+    if (g === "drug") return gsDrugRowHTML(r, words);
     return (
       '<button type="button" class="gsr" data-gs="' +
       g +
@@ -13560,6 +13731,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       const x = arr((TD.rx || {}).list).find((y) => y.id === id);
       if (x) {
         S.rx.q = String(x.b || x.g).split("、")[0];
+        S.rx.pin = id;
         S.rx.c = "all";
         S.folds["t:rx:" + id] = true;
       }
