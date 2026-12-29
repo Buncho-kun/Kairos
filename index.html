@@ -3079,6 +3079,14 @@ textarea {
 .pg-x .md ul { margin:0; }
 .pg-x .links { margin:0; font-size:12.5px; }
 .pgk { display:flex; flex-wrap:wrap; gap:6px; }
+.ixs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; margin: 8px 0 2px; padding: 10px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--rule); font-size: calc(13px * var(--fs)); }
+.ixs-r { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.ixs-r span { color: var(--sub); }
+.ixs-r.ci b { color: var(--alert); }
+.ixs-r.major b { color: var(--caution); }
+.ixs-r.und b { color: var(--caution); }
+.rx-grp { margin: 6px 0 10px; padding: 6px 0 0 8px; border-left: 3px solid var(--accent); }
+.rx-grp > .lbl, .lbl.rx-sib { margin: 12px 2px 4px; }
 .rx-d { margin:4px 0 8px; padding-left:8px; border-left:3px solid var(--rule); }
 .rx-d p { margin:2px 0; }
 .rx-sm .rn-b { margin-right:4px; }
@@ -4194,7 +4202,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       if (Object.values(S.dx.sc || {}).some((a) => (a || []).some((v) => v != null))) return true;
       if (Object.values(S.dx.ck || {}).some(Boolean)) return true;
       if (Object.values(S.dx.sm || {}).some(Boolean)) return true;
-      if (S.cp.rows.some((r) => has(r.mg)) || S.bz.rows.some((r) => has(r.mg))) return true;
+      if (S.cp.rows.some((r) => has(r.mg)) || S.bz.rows.some((r) => has(r.mg)) || S.cp.rows.length > 1 || S.bz.rows.length > 1) return true;
       if (S.ix.sel.length || (S.ix.un || []).length) return true;
       if (["age", "wt", "cr", "ht", "sex"].some((k) => has(S.ccr[k])) || S.ccr.round) return true;
       if (["wt", "mg", "n"].some((k) => has(S.calc[k]))) return true;
@@ -4210,8 +4218,10 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     S.dx.ck = {};
     S.dx.sm = {};
     S.dx.sin = {};
-    S.cp.rows = [{ d: (S.cp.rows[0] || {}).d || "ris", mg: "", wk: "" }];
-    S.bz.rows = [{ d: (S.bz.rows[0] || {}).d || "eti", mg: "" }];
+    S.cp.rows = [{ d: "ris", mg: "", wk: "" }];
+    S.cp.tg = "olz";
+    S.bz.rows = [{ d: "eti", mg: "" }];
+    S.bz.tg = "dzp";
     S.ix.sel = [];
     S.ix.un = [];
     S.ix.q = "";
@@ -4229,7 +4239,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   document.addEventListener("click", (e) => {
     if (e.target.closest && e.target.closest("#ptbtn")) {
-      if (confirm("この患者の入力（評価尺度の回答・診断基準のチェック・換算の用量・相互作用の薬・CCrと過量服薬の入力）を消します。お気に入り・メモ・設定は残ります。")) ptReset();
+      if (confirm("この患者の入力（評価尺度の回答と使用した質問紙・診断基準のチェック・換算の薬と用量・相互作用の薬・CCrの年齢/性別/体重/Cr/身長・過量服薬の入力）を消します。お気に入り・メモ・設定・採点モードは残ります。")) ptReset();
       return;
     }
     requestAnimationFrame(ptMark);
@@ -7529,7 +7539,12 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     h +=
       '<section class="panel"><h2>身体対応の夜間モード</h2><div class="pb"><p class="note">夜間（採血・画像なし）を自動で開く時間帯。施設の検査体制に合わせてください。身体対応の画面上部でいつでも手動で切り替えられます。</p>' +
       '<div class="r2"><label class="fl">開始<select class="tsel" id="night-st">' + hopt(nc.st) + '</select></label><label class="fl">終了<select class="tsel" id="night-en">' + hopt(nc.en) + "</select></label></div>" +
-      '<label class="frow ck"><input type="checkbox" id="night-we"' + (nc.we ? " checked" : "") + ">土日・祝日は終日夜間にする</label></div></section>";
+      '<label class="frow ck"><input type="checkbox" id="night-we"' + (nc.we ? " checked" : "") + ">土日・祝日は終日夜間にする</label></div></section>" +
+      '<section class="panel"><h2>ツールの結果のコピー形式</h2><div class="pb"><label class="fl">形式<select class="tsel" id="copyfmt">' +
+      [["plain", "カルテ用（記号なし・詳細）"], ["short", "カルテ用（簡潔）"], ["md", "Markdown（資料作成用）"]]
+        .map((o) => '<option value="' + o[0] + '"' + (lsGet("pu-copyfmt", "plain") === o[0] ? " selected" : "") + ">" + o[1] + "</option>")
+        .join("") +
+      '</select></label><p class="note">CCr・換算・相互作用・評価尺度のコピーに使います。簡潔では「注意」区分の個別の内容を省きますが、禁忌・要注意・未収載・評価範囲・入力値は残します。</p></div></section>';
     const lay = lsGet("pu-layout", "auto");
     h +=
       '<section class="panel"><h2>画面の幅（PC・タブレット）</h2><div class="pb"><div class="pills" role="group" aria-label="画面の幅">' +
@@ -7728,6 +7743,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         document.querySelectorAll("[data-layout-set]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       }),
     );
+    const cf = $("copyfmt");
+    if (cf) cf.addEventListener("change", () => lsSet("pu-copyfmt", cf.value));
     [["night-st", "pu-night-st"], ["night-en", "pu-night-en"]].forEach(([id, k]) => {
       const el = $(id);
       if (el) el.addEventListener("change", () => lsSet(k, el.value));
@@ -8785,7 +8802,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         IX.length +
         '種）に見つかりません。名前の一部で探すか、一覧から選んでください。</p><button type="button" class="btn sm" data-t="ix-unadd">「' +
         esc(S.ix.q) +
-        '」を未収載の薬として記録（組み合わせは評価されません）</button>';
+        '」を未収載の薬として記録（組み合わせは評価されません）</button><p class="note">薬の名前だけを入れてください（患者名などは入れない）。</p>';
   }
   function ixUpdate() {
     const out = $("ix-out");
@@ -8798,7 +8815,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         "。この薬を含む組み合わせは評価していません（相互作用がないという意味ではありません）。電子添文・薬剤師で確認してください。</div>"
       : "";
     if (!sel.length) {
-      out.innerHTML = unHTML;
+      out.innerHTML = unHTML + (un.length > 1 ? ixScopeHTML(ixScope(sel, un)) : "");
       return;
     }
     if (sel.length === 1) {
@@ -8897,7 +8914,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       if (!P.ci.length && !P.major.length && !P.mod.length && !ov)
         h += '<div class="notice">収録している' + IX.length + "種の中には、注意が必要な相手として登録されたものはありません（収録外の薬との組み合わせは評価していません）。</div>";
       h += '<p class="note">相手の薬を「＋」で追加すると、組み合わせとして確認できます。</p>';
-      out.innerHTML = unHTML + h;
+      out.innerHTML = unHTML + (un.length ? ixScopeHTML(ixScope(sel, un)) : "") + h;
       return;
     }
     const fs = allFind(sel);
@@ -8913,24 +8930,17 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     let h =
       '<div class="tot' +
       (c.ci ? " bad" : c.major ? " warn" : "") +
-      '"><span class="k">' +
+      '"><span class="k">判定（収載' +
       sel.length +
-      '剤の組み合わせ</span><span class="v sm">' +
+      '剤の組み合わせ）</span><span class="v sm">' +
       (fs.length
         ? (c.ci ? "併用禁忌 " + c.ci + " " : "") +
           (c.major ? "要注意 " + c.major + " " : "") +
           (c.mod ? "注意 " + c.mod : "")
         : "登録データでは該当なし") +
       "</span>" +
-      '<span class="s">評価した組み合わせ ' +
-      pairs.length +
-      "（" +
-      sel.length +
-      "剤）" +
-      (un.length ? "・未収載で評価していない薬 " + un.length : "") +
-      (fs.length ? "" : "。該当がないことは「安全」という意味ではありません") +
       "</span></div>";
-    h = unHTML + h;
+    h = unHTML + h + ixScopeHTML(ixScope(sel, un));
     h += '<div class="fds">' + fs.map(fdHTML).join("") + "</div>";
     if (none.length)
       h +=
@@ -8966,20 +8976,50 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       "</div>";
     out.innerHTML = h;
   }
+  /* 評価範囲：全組み合わせ n(n-1)/2 のうち、データベースで調べた組と、未収載の薬を含むため評価できない組を分ける。
+     同じ組に複数の注意があっても組は1回だけ数え、最も重い区分を代表にする（詳細はすべて表示） */
+  function ixScope(sel, un) {
+    const nS = sel.length,
+      nU = (un || []).length,
+      N = nS + nU,
+      tot = (N * (N - 1)) / 2,
+      db = (nS * (nS - 1)) / 2;
+    const P = { ci: [], major: [], mod: [], none: [] };
+    let items = 0;
+    for (let i = 0; i < nS; i++)
+      for (let j = i + 1; j < nS; j++) {
+        const fs = pairFind(sel[i], sel[j]);
+        items += fs.length;
+        const lv = fs.some((f) => f.lv === "ci") ? "ci" : fs.some((f) => f.lv === "major") ? "major" : fs.length ? "mod" : "none";
+        P[lv].push(IXM[sel[i]].n + "＋" + IXM[sel[j]].n + (lv !== "none" && fs[0].tag ? "（" + fs[0].tag + "）" : ""));
+      }
+    const grp = nS > 1 ? allFind(sel).filter((x) => x.grp).length : 0;
+    return { N, nS, nU, tot, db, und: tot - db, P, items, grp };
+  }
+  function ixScopeHTML(Z) {
+    const row = (k, v, cls) => '<div class="ixs-r' + (cls ? " " + cls : "") + '"><span>' + k + "</span><b>" + v + "</b></div>";
+    return (
+      '<div class="ixs">' +
+      row("入力した薬", Z.N + "剤" + (Z.nU ? "（未収載 " + Z.nU + "）" : "")) +
+      row("全組み合わせ", Z.tot + "組") +
+      row("併用禁忌", Z.P.ci.length + "組", Z.P.ci.length ? "ci" : "") +
+      row("要注意", Z.P.major.length + "組", Z.P.major.length ? "major" : "") +
+      row("注意", Z.P.mod.length + "組") +
+      row("登録データに記載なし", Z.P.none.length + "組") +
+      (Z.und ? row("未収載のため評価不能", Z.und + "組", "und") : "") +
+      "</div>" +
+      '<p class="note">全' + Z.tot + "組中 " + Z.db + "組をデータベースで検索" + (Z.items > Z.db - Z.P.none.length ? "（注意事項は計 " + Z.items + "件。1組に複数ある場合は最も重い区分で数えています）" : "") + (Z.grp ? "。ほかに複数の薬にまたがる注意 " + Z.grp + "件" : "") + "。「記載なし」は安全という意味ではありません。</p>"
+    );
+  }
   function ixMarkdown() {
     const sel = S.ix.sel,
       un = S.ix.un || [];
     const L = ["## 相互作用チェック", "- 薬：" + sel.map((id) => IXM[id].n).join("、")];
     if (un.length) L.push("- データベース未収載で評価していない薬：" + un.join("、"));
-    if (sel.length > 1) {
-      let np = 0,
-        nn = [];
-      for (let i = 0; i < sel.length; i++)
-        for (let j = i + 1; j < sel.length; j++) {
-          np++;
-          if (!pairFind(sel[i], sel[j]).length) nn.push(IXM[sel[i]].n + "×" + IXM[sel[j]].n);
-        }
-      L.push("- 評価した組み合わせ：" + np + "組" + (nn.length ? "（うち登録データに該当情報なし " + nn.length + "組：" + nn.join("、") + "）" : ""));
+    if (sel.length + un.length > 1) {
+      const Z = ixScope(sel, un);
+      L.push("- 入力した薬：" + Z.N + "剤、全組み合わせ：" + Z.tot + "組（データベースで検索 " + Z.db + "組" + (Z.und ? "、未収載のため評価不能 " + Z.und + "組" : "") + "）");
+      L.push("- 併用禁忌：" + Z.P.ci.length + "組" + (Z.P.ci.length ? "（" + Z.P.ci.join("、") + "）" : "") + "、要注意：" + Z.P.major.length + "組、注意：" + Z.P.mod.length + "組、登録データに記載なし：" + Z.P.none.length + "組" + (Z.P.none.length ? "（" + Z.P.none.join("、") + "）" : ""));
     }
     if (sel.length === 1) {
       const d = IXM[sel[0]];
@@ -11674,34 +11714,79 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   function rxBase(n) {
     return String(n || "").replace(/[（(].*$/, "");
   }
+  /* 有効成分の共通キー（塩・水和物・エステルの違いを除く）。製剤（剤形・徐放・LAI）の区別はエントリで保つ */
+  function ingKey(n) {
+    let k = toKata(rxBase(String(n || "").normalize("NFKC")));
+    for (let i = 0; i < 3; i++)
+      k = k.replace(/(ナトリウム|カリウム|カルシウム|塩酸塩|臭化水素酸塩|マレイン酸塩|フマル酸塩|酒石酸塩|メシル酸塩|ベシル酸塩|コハク酸塩|クエン酸塩|硫酸塩|パルミチン酸エステル|水和物)$/, "");
+    return k.replace(/^炭酸/, "");
+  }
+  /* 剤形：検索語とエントリの剤形を同じ分類にそろえる */
+  const FORM_L = { lai: "持続性注射剤（LAI）", inj: "注射剤", od: "OD錠（口腔内崩壊錠）", sr: "徐放剤", liq: "内用液・シロップ", patch: "貼付剤", pow: "細粒・散・顆粒", tab: "錠剤" };
+  function qForm(raw) {
+    const q = String(raw || "").normalize("NFKC");
+    if (/持続性|持効性|水懸|デポ|コンスタ|LAI/i.test(q)) return "lai";
+    if (/注射|筋注|静注|注$|注\d|注用/.test(q)) return "inj";
+    if (/OD錠|口腔内崩壊|ザイディス/i.test(q)) return "od";
+    if (/徐放|R錠|CR錠|ER錠|SR錠/i.test(q)) return "sr";
+    if (/内用液|内服液|シロップ|液/.test(q)) return "liq";
+    if (/テープ|貼付|パッチ/.test(q)) return "patch";
+    if (/細粒|散|顆粒/.test(q)) return "pow";
+    if (/錠|カプセル/.test(q)) return "tab";
+    return "";
+  }
+  function rxForms(x) {
+    if (x._fm) return x._fm;
+    const raw = String(x.form || "") + "・" + String(x.g || "").replace(/^[^（]*/, "") + "・" + String(x.b || "");
+    /* 「（ほかに…）」の注射は別エントリ。経口の剤形は同じ電子添文に含まれる */
+    const t = raw.replace(/（ほかに([^）]*)）/g, (m0, a) => "・" + a.split(/[・、]/).filter((w) => !/注/.test(w)).join("・")).replace(/（[^）]*は[^）]*）/g, "");
+    const F = new Set();
+    if (/持続性|持効性|水懸/.test(t)) F.add("lai");
+    else if (/注/.test(t)) F.add("inj");
+    if (/OD錠|口腔内崩壊|ザイディス/i.test(t)) F.add("od");
+    if (/徐放|R錠|（R）|R顆粒/.test(t) || /R$/.test(String(x.b || ""))) F.add("sr");
+    if (/内用液|シロップ|液/.test(t)) F.add("liq");
+    if (/テープ|貼付/.test(t)) F.add("patch");
+    if (/細粒|散|顆粒/.test(t)) F.add("pow");
+    if (/錠|カプセル/.test(t.replace(/OD錠|徐放錠|R錠/gi, ""))) F.add("tab");
+    return (x._fm = F);
+  }
+  function formOk(x, f) {
+    const F = rxForms(x);
+    if (f === "inj") return F.has("inj") || F.has("lai");
+    if (f === "tab") return F.has("tab") || F.has("od") || F.has("sr");
+    return F.has(f);
+  }
   function rxAll() {
     const d = TD.rx || {};
     const L = arr(d.list).map((x) => Object.assign({ mono: 1 }, x));
     const seenIx = new Set(L.map((x) => x.ix).filter(Boolean));
-    const have = new Set(L.map((x) => toKata(rxBase(x.g))));
+    const have = new Set(L.map((x) => ingKey(x.g)));
     const haveB = new Set();
     L.forEach((x) => String(x.b || "").split(/[、,・]/).forEach((t) => t.trim() && haveB.add(toKata(t.trim()))));
-    const dupB = (b) => !!b && String(b).split(/[、,・]/).every((t) => !t.trim() || haveB.has(toKata(t.trim())));
+    const bHit = (t) => haveB.has(t) || [...haveB].some((h) => h.indexOf(t) === 0 || t.indexOf(h) === 0);
+    const dupB = (b) => !!b && String(b).split(/[、,・]/).every((t) => !t.trim() || bHit(toKata(t.trim())));
     const IXL = { ap: "抗精神病薬", ad: "抗うつ薬", ms: "気分安定薬・抗てんかん薬", hy: "睡眠薬・抗不安薬", ot: "ADHD・認知症・パーキンソン" };
     IX.forEach((o) => {
-      if (seenIx.has(o.id) || have.has(toKata(rxBase(o.n)))) return;
-      have.add(toKata(rxBase(o.n)));
+      if (seenIx.has(o.id) || have.has(ingKey(o.n))) return;
+      have.add(ingKey(o.n));
       const c = IXL[o.k] || ((IX_CAT.find((z) => z[0] === o.k) || [])[1] || "その他");
       L.push({ id: "ix:" + o.id, g: o.n, b: o.b || "", cls: c, ix: o.id, mono: 0, other: !IXL[o.k] });
     });
-    const add = (n, b, cls) => {
-      const k = toKata(rxBase(n));
-      if (!n || have.has(k) || dupB(b)) return;
+    const add = (n, b, cls, ixid) => {
+      const k = ingKey(n);
+      if (!n || have.has(k) || dupB(b) || (ixid && seenIx.has(ixid))) return;
       have.add(k);
       L.push({ id: "n:" + n, g: n, b: b || "", cls, mono: 0 });
     };
     const cp = TD.cp || {};
     arr(cp.oral).concat(arr(cp.inj), arr(cp.lai)).forEach((x) => add(x.n, x.b, "抗精神病薬"));
     arr((TD.bz || {}).list).forEach((x) => add(x.n, x.b, "睡眠薬・抗不安薬"));
-    arr((TD.aed || {}).list).forEach((x) => add(x.n, x.b, "抗てんかん薬"));
+    arr((TD.aed || {}).list).forEach((x) => add(x.n, x.b, "抗てんかん薬", x.id));
     L.forEach((x) => {
       x.key = toKata([x.g, x.b, x.nm, x.sub, x.cls].concat(arr(x.ind)).join(" "));
       x.nk = toKata(x.g + " " + x.b + " " + (x.nm || ""));
+      x.ik = ingKey(x.g);
     });
     return L;
   }
@@ -11778,14 +11863,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const q = drugQ(S.rx.q);
     const okC = (x) => S.rx.c === "all" || String(x.cls).indexOf(S.rx.c) >= 0;
     let xs;
-    if (q) {
-      xs = all.filter((x) => okC(x) && x.key.indexOf(q) >= 0);
-      const exact = (x) => toKata(rxBase(x.g)) === q || String(x.b || "").split(/[、,]/).some((t) => toKata(t) === q);
-      const rk = (x) => (exact(x) ? 0 : x.nk.indexOf(q) === 0 || toKata(x.b).indexOf(q) === 0 ? 1 : x.nk.indexOf(q) >= 0 ? 2 : 3) * 2 + (x.mono ? 0 : 1);
-      xs.sort((a, b) => rk(a) - rk(b) || jaSort(a.g, b.g));
-      if (!xs.length) return '<p class="note">見つかりませんでした。商品名か一般名の一部で探してください（ひらがな可）。</p>';
-      return '<p class="note">' + xs.length + "件</p>" + xs.slice(0, 40).map(rxCardHTML).join("") + (xs.length > 40 ? '<p class="note">ほか ' + (xs.length - 40) + " 件。名前を詳しく入れると絞り込めます。</p>" : "");
-    }
+    if (q) return rxSearchHTML(all, q, okC);
     xs = all.filter((x) => x.mono && okC(x));
     const rest = all.filter((x) => !x.mono && !x.other && okC(x)).length;
     const grp = RX_ORDER.map((c) => [c, xs.filter((x) => x.cls === c)]).filter((g) => g[1].length);
@@ -11793,6 +11871,61 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       grp.map(([c, a]) => '<div class="rn-g"><div class="lbl">' + esc(c) + "</div>" + a.sort((p, q2) => jaSort(p.g, q2.g)).map(rxCardHTML).join("") + "</div>").join("") +
       (rest ? '<p class="note">ほかに、用法・用量が未収載の薬が ' + rest + " 件あります。名前で検索すると、相互作用とほかのツールへの案内を見られます。</p>" : "")
     );
+  }
+  /* 検索語を成分・商品名・規格・剤形・メーカー名に分け、剤形が指定されていれば一致する製剤を先に出す */
+  function rxQInfo(raw) {
+    const r = String(raw || "").normalize("NFKC");
+    const st = /(\d+(?:\.\d+)?)\s*(mg|μg|µg|mcg|g|ml|%)/i.exec(r);
+    const mk = /「([^」]+)」|"([^"]+)"/.exec(r);
+    return { form: qForm(r.replace(/「[^」]*」/g, "")), str: st ? st[1] + st[2].toLowerCase().replace("µ", "μ") : "", strN: st ? st[1] : "", maker: mk ? mk[1] || mk[2] : "" };
+  }
+  function rxSearchHTML(all, q, okC) {
+    const I = rxQInfo(S.rx.q);
+    const qi = ingKey(q);
+    let xs = all.filter((x) => okC(x) && x.key.indexOf(q) >= 0);
+    if (!xs.length) return '<p class="note">見つかりませんでした。商品名か一般名の一部で探してください（ひらがな可）。</p>';
+    const toks = (x) => String(x.b || "").split(/[、,]/).map((t) => toKata(t.trim()));
+    const exact = (x) => x.ik === qi || toKata(rxBase(x.g)) === q || toks(x).some((t) => t === q);
+    const rk = (x) => (exact(x) ? 0 : x.nk.indexOf(q) === 0 || toKata(x.b).indexOf(q) === 0 ? 1 : x.nk.indexOf(q) >= 0 ? 2 : 3) * 2 + (x.mono ? 0 : 1);
+    xs.sort((a, b) => rk(a) - rk(b) || jaSort(a.g, b.g));
+    let main = xs.filter(exact);
+    if (!main.length) main = xs.slice();
+    let rest = xs.filter((x) => main.indexOf(x) < 0);
+    const notes = [];
+    if (I.form) {
+      const fm = main.filter((x) => formOk(x, I.form));
+      if (fm.length) {
+        rest = main.filter((x) => fm.indexOf(x) < 0).concat(rest);
+        main = fm;
+      } else notes.push("指定した剤形（" + FORM_L[I.form] + "）に一致する製剤は収載されていません。同じ名前で見つかった製剤を表示しています。剤形を確かめてください。");
+    }
+    const ings = new Set(main.map((x) => x.ik));
+    const sib = all.filter((x) => x.mono && main.indexOf(x) < 0 && ings.has(x.ik) && okC(x));
+    rest = rest.filter((x) => sib.indexOf(x) < 0);
+    if (I.strN) {
+      const has = main.some((x) => {
+        const ns = String(x.nm || "").match(/\d+(?:\.\d+)?/g) || [];
+        return !x.nm || ns.indexOf(I.strN) >= 0;
+      });
+      if (!has) notes.push("入力した規格（" + I.str + "）は、収載している製剤の販売名にありません。規格を確かめてください。");
+    }
+    if (I.maker) notes.push("メーカー名（" + I.maker + "）は区別していません。内容は先発品などの電子添文によるもので、後発品は適応・剤形・規格が異なることがあります。");
+    const grp = (a) => {
+      const by = new Map();
+      a.forEach((x) => (by.get(x.ik) || by.set(x.ik, []).get(x.ik)).push(x));
+      return [...by.values()]
+        .map((g) =>
+          g.length > 1 && g.every((x) => x.mono)
+            ? '<div class="rx-grp"><div class="lbl">' + esc(rxBase(g[0].g)) + "（同一成分 " + g.length + "製剤）</div>" + g.map(rxCardHTML).join("") + "</div>"
+            : g.map(rxCardHTML).join(""),
+        )
+        .join("");
+    };
+    let h = notes.map((t) => '<div class="notice warn">' + esc(t) + "</div>").join("");
+    h += '<p class="note">' + main.length + "件" + (I.form && !notes.length ? "（" + FORM_L[I.form] + "）" : "") + "</p>" + grp(main.slice(0, 40));
+    if (sib.length) h += '<div class="lbl rx-sib">同一成分のその他の製剤（剤形・用法・適応が異なることがあります）</div>' + sib.map(rxCardHTML).join("");
+    if (rest.length) h += '<div class="lbl rx-sib">ほかの候補</div>' + rest.slice(0, 30).map(rxCardHTML).join("") + (rest.length > 30 ? '<p class="note">ほか ' + (rest.length - 30) + " 件。名前を詳しく入れると絞り込めます。</p>" : "");
+    return h;
   }
   function rxHTML() {
     const d = TD.rx || {};
@@ -12366,6 +12499,27 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       }
     }
   }
+  /* コピー形式：カルテ用は Markdown の記号（## > ** -）を使わない。内容（禁忌・未回答・未収載・入力値など）は形式で変えない */
+  function fmtCopy(md) {
+    const f = lsGet("pu-copyfmt", "plain");
+    if (!md || f === "md") return md;
+    let L = String(md).split("\n");
+    if (f === "short") {
+      const nMod = L.filter((x) => /^- 【注意】/.test(x)).length;
+      L = L.filter((x) => !/^- 【注意】/.test(x) && !/^  - 臨床的な解釈/.test(x));
+      if (nMod) L.push("（「注意」区分 " + nMod + "件の詳細は省略）");
+    }
+    return L.map((x) =>
+      x
+        .replace(/^## (.*)$/, "【$1】")
+        .replace(/^### (.*)$/, "■$1")
+        .replace(/^> ?/, "※")
+        .replace(/^(\s*)- /, (m0, sp) => sp + "・")
+        .replace(/\*\*/g, ""),
+    )
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n");
+  }
   function toolMarkdown() {
     if (S.tool === "rx" || S.tool === "preg" || S.tool === "kampo" || S.tool === "pt" || S.tool === "ps" || S.tool === "og" || S.tool === "cm" || S.tool === "ae") return "";
     // 診断基準（ICD-11）の本文は非公式訳のため、コピー用のテキストを作らない
@@ -12788,15 +12942,15 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       S.ix.un = [];
       renderTools();
     } else if (t === "ix-unadd") {
-      const n = String(S.ix.q || "").trim();
-      if (n && !(S.ix.un || []).includes(n)) (S.ix.un = S.ix.un || []).push(n);
+      const n = String(S.ix.q || "").trim().slice(0, 40);
+      if (n && !(S.ix.un || []).includes(n) && (S.ix.un || []).length < 10) (S.ix.un = S.ix.un || []).push(n);
       S.ix.q = "";
       renderTools();
     } else if (t === "ix-unrm") {
       S.ix.un.splice(+v, 1);
       renderTools();
     } else if (t === "copy") {
-      copyText(toolMarkdown(), b);
+      copyText(fmtCopy(toolMarkdown()), b);
     } else if (t === "dx-open") {
       dxOpen(v, b.dataset.via);
     } else if (t === "dx-back") {
@@ -12999,7 +13153,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         .replace(/（[^）]*）/g, "")
         .trim();
     const add = (n, b, tool, id) => {
-      const k = dxKey(base(n));
+      const k = ingKey(base(n));
       if (!k) return;
       let d = map.get(k);
       if (!d) map.set(k, (d = { n: base(n), b: "", tools: {} }));
