@@ -4193,9 +4193,10 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     try {
       if (Object.values(S.dx.sc || {}).some((a) => (a || []).some((v) => v != null))) return true;
       if (Object.values(S.dx.ck || {}).some(Boolean)) return true;
+      if (Object.values(S.dx.sm || {}).some(Boolean)) return true;
       if (S.cp.rows.some((r) => has(r.mg)) || S.bz.rows.some((r) => has(r.mg))) return true;
       if (S.ix.sel.length || (S.ix.un || []).length) return true;
-      if (["age", "wt", "cr", "ht"].some((k) => has(S.ccr[k]))) return true;
+      if (["age", "wt", "cr", "ht", "sex"].some((k) => has(S.ccr[k])) || S.ccr.round) return true;
       if (["wt", "mg", "n"].some((k) => has(S.calc[k]))) return true;
     } catch (e) {}
     return false;
@@ -4207,12 +4208,14 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   function ptReset() {
     S.dx.sc = {};
     S.dx.ck = {};
+    S.dx.sm = {};
+    S.dx.sin = {};
     S.cp.rows = [{ d: (S.cp.rows[0] || {}).d || "ris", mg: "", wk: "" }];
     S.bz.rows = [{ d: (S.bz.rows[0] || {}).d || "eti", mg: "" }];
     S.ix.sel = [];
     S.ix.un = [];
     S.ix.q = "";
-    Object.assign(S.ccr, { age: "", wt: "", cr: "", ht: "", round: false, sex: "m" });
+    Object.assign(S.ccr, { age: "", wt: "", cr: "", ht: "", round: false, sex: "" });
     Object.assign(S.calc, { wt: "", mg: "", n: "" });
     if (S.tab === "tools") renderTools();
     if (S.openId && $("c-out")) {
@@ -6351,13 +6354,13 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         )
         .join("") +
       "</select></label>" +
-      '<div class="r3"><label>体重（kg）<input id="c-wt" type="number" inputmode="decimal" min="0" value="' +
+      '<div class="r3"><label>体重（kg）<input id="c-wt" type="text" inputmode="decimal" autocomplete="off" value="' +
       v(c.wt) +
       '"></label>' +
-      '<label>1錠（mg）<input id="c-mg" type="number" inputmode="decimal" min="0" value="' +
+      '<label>1錠（mg）<input id="c-mg" type="text" inputmode="decimal" autocomplete="off" value="' +
       v(c.mg) +
       '"></label>' +
-      '<label>錠数<input id="c-n" type="number" inputmode="decimal" min="0" value="' +
+      '<label>錠数<input id="c-n" type="text" inputmode="decimal" autocomplete="off" value="' +
       v(c.n) +
       '"></label></div>' +
       '<div id="c-out" class="c-out" aria-live="polite"></div><p class="note" id="c-note"></p></div>'
@@ -6370,13 +6373,27 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const c = S.calc,
       d = arr(m.calc).find((x) => x.id === c.drug);
     if (!d) return;
-    const wt = parseFloat(c.wt),
-      mg = parseFloat(c.mg),
-      n = parseFloat(c.n);
+    const pw = numP(c.wt),
+      pm = numP(c.mg),
+      pn = numP(c.n);
+    const wt = pw.v == null || pw.e ? NaN : pw.v,
+      mg = pm.v == null || pm.e ? NaN : pm.v,
+      n = pn.v == null || pn.e ? NaN : pn.v;
+    const pe = [
+      [pm, "1錠（mg）"],
+      [pn, "錠数"],
+      [pw, "体重"],
+    ]
+      .filter((x) => x[0].e)
+      .map((x) => x[1] + "：" + x[0].e);
     $("c-note").textContent =
       (d.note ? d.note + "。" : "") +
       "推定量は目安です。症状、併用薬、徐放剤、経過時間を合わせて判断してください。";
     out.className = "c-out";
+    if (pe.length) {
+      out.innerHTML = '<div class="j">計算していません</div><div>' + pe.map(esc).join("。") + "</div>";
+      return;
+    }
     if (!(mg > 0 && n > 0)) {
       out.innerHTML = "";
       return;
@@ -7781,15 +7798,31 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       localStorage.setItem(k, v);
     } catch (e) {}
   }
+  /* 数値入力の厳密な解釈。全角数字・全角小数点は半角にするが、カンマ（小数点・桁区切りのどちらか判別できない）、
+     単位つき、指数表記、小数点が複数、途中の空白などは数値にしない（一部分だけを採用しない） */
+  const NUM_MSG = {
+    comma: "カンマは使えません。小数点は半角の「.」で入力してください（例 0.8）。桁区切りも入れずに 1000 のように入力します",
+    bad: "数値として読めません。半角の数字と小数点「.」だけで入力してください",
+    neg: "0以上の値を入力してください",
+  };
+  function numP(x) {
+    const s0 = String(x == null ? "" : x);
+    const s = s0
+      .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      .replace(/[．。]/g, ".")
+      .replace(/[，、]/g, ",")
+      .replace(/[－−ー]/g, "-")
+      .replace(/^[\s\u3000]+|[\s\u3000]+$/g, "");
+    if (!s) return { v: null, e: "", s: "" };
+    if (/,/.test(s)) return { v: NaN, e: NUM_MSG.comma, s };
+    if (/^-/.test(s) && /^-(\d+(\.\d+)?|\.\d+)$/.test(s)) return { v: NaN, e: NUM_MSG.neg, s };
+    if (!/^(\d+(\.\d*)?|\.\d+)$/.test(s)) return { v: NaN, e: NUM_MSG.bad, s };
+    const v = Number(s);
+    return isFinite(v) ? { v, e: "", s } : { v: NaN, e: NUM_MSG.bad, s };
+  }
   function num(x) {
-    const v = parseFloat(
-      String(x == null ? "" : x)
-        .replace(/[，,]/g, "")
-        .replace(/[０-９．]/g, (c) =>
-          c === "．" ? "." : String.fromCharCode(c.charCodeAt(0) - 0xfee0),
-        ),
-    );
-    return isFinite(v) ? v : NaN;
+    const r = numP(x);
+    return r.v == null || r.e ? NaN : r.v;
   }
   function fmtN(x, d) {
     if (!isFinite(x)) return "—";
@@ -8023,17 +8056,27 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       "</div>";
     return h;
   }
+  /* 用量欄の検証：読めない入力が1行でもあれば合計・換算を出さない（その行を黙って除外しない） */
+  function doseErr(raw) {
+    const r = numP(raw);
+    if (r.v == null) return "";
+    if (r.e) return r.e === NUM_MSG.comma ? "カンマは使えません（小数点は半角の . ）" : r.e === NUM_MSG.neg ? "0以上の値を入力" : "数値として読めません（半角数字と . のみ）";
+    if (!(r.v > 0)) return "0より大きい値を入力";
+    return "";
+  }
   function cpUpdate() {
     let tot = 0,
-      n = 0;
+      n = 0,
+      bad = 0;
     S.cp.rows.forEach((r, i) => {
-      const v = cpVal(r);
+      const e0 = doseErr(r.mg);
+      if (e0) bad++;
+      const v = e0 ? NaN : cpVal(r);
       const el = $("cp-v" + i);
       const d0 = CPD[r.d],
-        mg0 = num(r.mg),
-        raw0 = String(r.mg == null ? "" : r.mg).trim();
-      let w0 = "";
-      if (raw0 && !(mg0 > 0)) w0 = "数値を確認";
+        mg0 = num(r.mg);
+      let w0 = e0;
+      if (w0);
       else if (d0 && d0.max && mg0 > d0.max * 3) w0 = "上限の3倍超：桁・単位を確認";
       else if (d0 && d0.max && mg0 > d0.max) w0 = "承認上限 " + d0.max + " mg 超";
       if (el) {
@@ -8045,10 +8088,22 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         n++;
       }
     });
+    if (bad) {
+      tot = 0;
+      n = 0;
+    }
     S.cp.tot = tot;
     S.cp.n = n;
+    S.cp.bad = bad;
     const out = $("cp-out");
     if (!out) return;
+    if (bad) {
+      out.className = "tot bad";
+      out.innerHTML = '<span class="k">合計（クロルプロマジン換算）</span><span class="v">—<small> mg/日</small></span><span class="s">計算していません：用量を読めない行が ' + bad + " 行あります。小数点は半角の「.」、カンマは使わずに入力してください。</span>";
+      const cv0 = $("cp-conv");
+      if (cv0) cv0.innerHTML = '<span class="note">入力を直すと表示します。</span>';
+      return;
+    }
     out.className = "tot" + (tot >= 1000 ? " warn" : "");
     out.innerHTML =
       '<span class="k">合計（クロルプロマジン換算）</span><span class="v">' +
@@ -8120,7 +8175,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
             "（" +
             d.b +
             "） " +
-            r.mg +
+            fmtN(num(r.mg), 2) +
             " mg" +
             (d.k === "l"
               ? " / " + (num(r.wk) || d.opts[0]) + "週"
@@ -8132,6 +8187,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
             " mg/日",
         );
     });
+    if (S.cp.bad) return "## CP換算（稲垣＆稲田）\n- 計算していません：用量を読めない行が " + S.cp.bad + " 行あります";
     L.push("- **合計 CP " + fmtN(S.cp.tot || 0, 0) + " mg/日**");
     const t = CPD[S.cp.tg];
     if (t && S.cp.n) {
@@ -8301,19 +8357,37 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   }
   function bzUpdate() {
     let tot = 0,
-      n = 0;
+      n = 0,
+      bad = 0;
     S.bz.rows.forEach((r, i) => {
-      const v = bzVal(r);
+      const e0 = doseErr(r.mg);
+      if (e0) bad++;
+      const v = e0 ? NaN : bzVal(r);
       const el = $("bz-v" + i);
-      if (el) el.textContent = isFinite(v) ? "DZP " + fmtN(v, 1) : "—";
+      if (el) {
+        el.textContent = e0 ? e0 : isFinite(v) ? "DZP " + fmtN(v, 1) : "—";
+        el.classList.toggle("err", !!e0);
+      }
       if (isFinite(v)) {
         tot += v;
         n++;
       }
     });
+    if (bad) {
+      tot = 0;
+      n = 0;
+    }
     S.bz.tot = tot;
     S.bz.n = n;
+    S.bz.bad = bad;
     const out = $("bz-out");
+    if (out && bad) {
+      out.className = "tot bad";
+      out.innerHTML = '<span class="k">合計（ジアゼパム換算）</span><span class="v">—<small> mg/日</small></span><span class="s">計算していません：用量を読めない行が ' + bad + " 行あります。小数点は半角の「.」、カンマは使わずに入力してください。</span>";
+      const cv0 = $("bz-conv");
+      if (cv0) cv0.innerHTML = '<span class="note">入力を直すと表示します。</span>';
+      return;
+    }
     if (out) {
       out.className = "tot";
       out.innerHTML =
@@ -8348,9 +8422,10 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         v = bzVal(r);
       if (isFinite(v))
         L.push(
-          "- " + d.n + "（" + d.b + "） " + r.mg + " mg/日 → ジアゼパム " + fmtN(v, 1) + " mg",
+          "- " + d.n + "（" + d.b + "） " + fmtN(num(r.mg), 2) + " mg/日 → ジアゼパム " + fmtN(v, 1) + " mg",
         );
     });
+    if (S.bz.bad) return "## ベンゾジアゼピン等価換算（ジアゼパム換算）\n- 計算していません：用量を読めない行が " + S.bz.bad + " 行あります";
     L.push("- **合計 ジアゼパム換算 " + fmtN(S.bz.tot || 0, 1) + " mg/日**");
     const t = BZD[S.bz.tg];
     if (t && S.bz.n)
@@ -9163,7 +9238,14 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       ).join("")
     );
   }
-  S.ccr = { age: "", sex: "m", wt: "", cr: "", ht: "", round: false };
+  S.ccr = { age: "", sex: "", wt: "", cr: "", ht: "", round: false };
+  /* 計算に使った値（正規化後）。入力した文字列とずれがあれば分かるように表示・コピーする */
+  function ccrUsed(C) {
+    const g = (k) => num(C[k]);
+    return (
+      fmtN(g("age"), 2) + "歳・" + (C.sex === "f" ? "女性" : "男性") + "・体重 " + fmtN(g("wt"), 2) + " kg・血清Cr " + fmtN(g("cr"), 2) + " mg/dL" + (isFinite(g("ht")) ? "・身長 " + fmtN(g("ht"), 1) + " cm" : "")
+    );
+  }
   function ccrCalc() {
     const C = S.ccr,
       a = num(C.age),
@@ -9177,7 +9259,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const ccr = (((140 - a) * w) / (72 * cu)) * (f ? 0.85 : 1);
     const egfr = 194 * Math.pow(c, -1.094) * Math.pow(a, -0.287) * (f ? 0.739 : 1);
     const bsa = h > 0 ? 0.007184 * Math.pow(w, 0.425) * Math.pow(h, 0.725) : null;
-    return { ccr, egfr, bsa, egfrInd: bsa ? (egfr * bsa) / 1.73 : null, cu, rounded: cu !== c, warn: V.warn };
+    return { ccr, egfr, bsa, egfrInd: bsa ? (egfr * bsa) / 1.73 : null, cu, rounded: cu !== c, warn: V.warn, used: ccrUsed(C) };
   }
   /* 入力の検証：err は計算しない、warn は計算するが確認を促す */
   function ccrCheck(C) {
@@ -9187,20 +9269,26 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     const val = (k, lab) => {
       const s0 = raw(k);
       if (!s0) return null;
-      const v = num(s0);
-      if (!isFinite(v) || !/^[0-9０-９.．,，\s]+$/.test(s0)) {
-        err.push(lab + "が数値として読めません");
+      const r = numP(s0);
+      if (r.v == null) return null;
+      if (r.e) {
+        err.push(lab + "：" + r.e + "（入力「" + s0 + "」）");
         return NaN;
       }
-      return v;
+      return r.v;
     };
     const a = val("age", "年齢"),
       w = val("wt", "体重"),
       c = val("cr", "血清Cr"),
       h = val("ht", "身長");
-    if (a == null || w == null || c == null) {
+    const miss = [];
+    if (a == null) miss.push("年齢");
+    if (C.sex !== "m" && C.sex !== "f") miss.push("性別");
+    if (w == null) miss.push("体重");
+    if (c == null) miss.push("血清Cr");
+    if (miss.length) {
       if (!err.length) err.push("");
-      return { err, warn };
+      return { err, warn, miss };
     }
     if (isFinite(a)) {
       if (a < 18) err.push("Cockcroft-Gault式は18歳以上が対象です（小児は別の式を使います）");
@@ -9218,10 +9306,10 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       else if (c < 0.2) warn.push("血清Cr " + fmtN(c, 2) + " mg/dL：非常に低い値です。小数点の位置を確認してください");
     }
     if (h != null && isFinite(h) && (h < 100 || h > 230)) warn.push("身長 " + fmtN(h, 1) + " cm：範囲外の値です（体表面積の計算に使います）");
-    return { err, warn };
+    return { err, warn, miss, used: { a, w, c, h } };
   }
   /* 表示：境界付近では桁を増やし、閾値との関係を明示する */
-  window.KX_T = Object.assign(window.KX_T || {}, { rnIn: (r, v) => rnIn(r, v), renal: () => RENAL, ccrCheck: (c) => ccrCheck(c) });
+  window.KX_T = Object.assign(window.KX_T || {}, { rnIn: (r, v) => rnIn(r, v), renal: () => RENAL, ccrCheck: (c) => ccrCheck(c), num: (x) => num(x), scReport: (id) => scReport(DXSC[id]) });
   function ccrShow(v) {
     let d = 1,
       t = fmtN(v, d);
@@ -9289,7 +9377,9 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     h +=
       '<section class="tcard"><div class="r2">' +
       inp("age", "年齢", "歳") +
-      '<label class="fl">性別<select class="tsel" data-t="ccr-sex"><option value="m"' +
+      '<label class="fl">性別<select class="tsel" data-t="ccr-sex"><option value=""' +
+      (C.sex !== "m" && C.sex !== "f" ? " selected" : "") +
+      '>選んでください</option><option value="m"' +
       (C.sex === "m" ? " selected" : "") +
       '>男性</option><option value="f"' +
       (C.sex === "f" ? " selected" : "") +
@@ -9335,7 +9425,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       out.className = "tot" + (msg.length ? " bad" : "");
       out.innerHTML =
         '<span class="k">クレアチニン・クリアランス（Cockcroft-Gault）</span><span class="v">—<small> mL/min</small></span><span class="s">' +
-        (msg.length ? "計算していません：" + msg.map(esc).join("。") : "年齢（18歳以上）・体重・血清Crを入れてください。") +
+        (msg.length ? "計算していません：" + msg.map(esc).join("。") : V.miss && V.miss.length ? "未入力：" + esc(V.miss.join("・")) + "（年齢は18歳以上）。すべて入れると計算します。" : "年齢（18歳以上）・性別・体重・血清Crを入れてください。") +
         "</span>";
       dr.innerHTML = "";
       return;
@@ -9353,6 +9443,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       "）" +
       (R.egfrInd ? "・体表面積で補正しないeGFR " + fmtN(R.egfrInd, 1) + " mL/min" : "") +
       (R.rounded ? "・CCrはCr 0.6で計算" : "") +
+      '</span><span class="s used">計算に使った値：' +
+      esc(R.used) +
       "</span>";
     const F = renalFind(ccr);
     let h = "";
@@ -9413,17 +9505,13 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
   function ccrMarkdown() {
     const C = S.ccr,
       R = ccrCalc();
-    if (!R) return "## CCr\n- 入力が足りません";
+    if (!R) {
+      const V = ccrCheck(C),
+        m = V.err.filter(Boolean);
+      return "## 腎機能\n- 計算していません：" + (m.length ? m.join("。") : "未入力（" + (V.miss || []).join("・") + "）");
+    }
     const L = [
-      "## 腎機能（" +
-        C.age +
-        "歳・" +
-        (C.sex === "f" ? "女性" : "男性") +
-        "・" +
-        C.wt +
-        " kg・Cr " +
-        C.cr +
-        " mg/dL）",
+      "## 腎機能（" + R.used + "）",
       "- **CCr（Cockcroft-Gault） " +
         ccrShow(R.ccr) +
         " mL/min**" +
@@ -10502,6 +10590,36 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     summary: "質問・手順は本アプリの要約（公式の用紙の文言ではない）",
     official: "公式の日本語版",
   };
+  /* 見出しの注意書き：バッジ（非公式訳など）と同じことを本文で繰り返さない */
+  function scTrText(s) {
+    return String(s.jsrc || "")
+      .replace(/^日本語は(.+?)からこのアプリで訳したもの（非公式訳）。/, "本アプリの質問文は$1から訳したものです。")
+      .replace(/とは文言が異なる。/, "とは文言が異なります。");
+  }
+  const SC_TRS = { unofficial: "非公式訳", summary: "本アプリの要約", official: "公式日本語版" };
+  /* 使用した質問紙（実施方法）。表示モードとは別に、利用者が選んだときだけ記録する */
+  function scMethOpts(s) {
+    const tr = scTr(s);
+    return [
+      ["", "未指定"],
+      ["app", "アプリ内の質問文" + (tr ? "（" + SC_TRS[tr] + "）" : "")],
+      ["valid", "検証済み日本語版の質問紙"],
+      ["orig", "原著版（英語など）"],
+      ["other", "その他の質問紙"],
+    ];
+  }
+  function scMethLines(s) {
+    const id = s.id,
+      sin = S.dx.sin[id] || {},
+      m = S.dx.sm[id] || "",
+      tr = scTr(s),
+      L = [];
+    if (sin.q || sin.score) L.push("入力方式：" + (sin.q && sin.score ? "質問文を表示しての回答と点数のみ入力の混在" : sin.score ? "点数のみ" : "アプリの質問文を表示して回答"));
+    L.push("使用した質問紙：" + (scMethOpts(s).find((o) => o[0] === m) || ["", "未指定"])[1]);
+    if ((tr === "unofficial" || tr === "summary") && (m === "app" || (!m && sin.q)))
+      L.push("※" + (m === "app" ? "" : "回答時に表示した") + (tr === "unofficial" ? "質問文は本アプリの非公式訳（妥当性が検証された日本語版ではない）" : "質問・手順は本アプリの要約（公式の用紙の文言ではない）"));
+    return L;
+  }
   /* 回答すべき項目（スキップ規則を反映） */
   function scReq(s, a) {
     if (s.rule === "cssrs") return [0, 1, 5].concat(a[1] === 1 ? [2, 3, 4] : [], a[5] === 1 ? [6] : []);
@@ -10782,8 +10900,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       a = S.dx.sc[s.id] || [],
       d = new Date(),
       ds = d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate();
-    const tr = scTr(s),
-      trL = tr ? "※" + SC_TR[tr] + (S.dx.scm === "score" ? "。正式な質問紙で実施し点数のみ入力" : "") : S.dx.scm === "score" ? "※正式な質問紙で実施し点数のみ入力" : "";
+    const ML = scMethLines(s);
     if (!R.done) {
       const L0 = [
         "【評価未完了】" + s.n + "：回答 " + R.got + " / " + R.req + (R.tot != null && !SC_LABRULE[s.rule] && s.rule !== "single" ? "、暫定合計 " + R.tot + "点（未回答は含まない。重症度は判定していない）" : "") + "　" + ds,
@@ -10793,8 +10910,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       if (s.rule !== "single")
         L0.push("各項目：" + s.items.map((it, i) => (it.ns ? null : ++no0 + ")" + (a[i] == null ? "未回答" : a[i]))).filter(Boolean).join(" "));
       R.alerts.forEach((m) => L0.push("※" + m));
-      if (trL) L0.push(trL);
-      return L0.join("\n");
+      return L0.concat(ML).join("\n");
     }
     const L = [
       s.n +
@@ -10809,6 +10925,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
         "　" +
         ds,
     ];
+    if (s.rule !== "single") L.push("回答：" + R.got + "/" + R.req + (s.rule === "cssrs" ? "（スキップ規則で必要な項目）" : ""));
+    L.push.apply(L, ML.filter((x) => !/^※/.test(x)));
     if (R.extra && R.ans && s.rule !== "single")
       L.push(s.rule === "cssrs" ? "対応の目安：" + R.extra : R.extra);
     if (R.ans < R.n)
@@ -10833,7 +10951,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       }
     });
     R.alerts.forEach((m) => L.push("※" + m));
-    if (trL) L.push(trL);
+    ML.filter((x) => /^※/.test(x)).forEach((x) => L.push(x));
     return L.join("\n");
   }
   function dxScHTML() {
@@ -10860,7 +10978,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       "・評価期間：" +
       esc(s.per) +
       "</div>" +
-      (s.jsrc ? '<p class="note">' + (scTr(s) ? '<span class="sctr ' + scTr(s) + '">' + esc(SC_TR[scTr(s)]) + "</span>" : "") + esc(s.jsrc) + "</p>" : "") +
+      (s.jsrc && S.dx.scm !== "score" ? '<p class="note">' + (scTr(s) ? '<span class="sctr ' + scTr(s) + '">' + esc(SC_TRS[scTr(s)]) + "</span>" : "") + esc(scTrText(s)) + "</p>" : "") +
       '<div class="dxact">' +
       dxFavBtn("sc:" + s.id) +
       "</div></section>";
@@ -10882,10 +11000,15 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       '">点数だけ入力</button></span>' +
       "</div>" +
       (S.dx.scm === "score"
-        ? '<p class="note">採点モード：質問文は出しません。' +
-          (scTr(s) === "official" ? "" : "正式な質問紙（検証済みの日本語版など、利用条件を満たすもの）で実施し、") +
-          "各項目の点数だけを入力してください。</p>"
+        ? '<p class="note">採点モード：質問文は表示しません。使った質問紙の回答から各項目の点数を入力してください。' +
+          (scTr(s) === "official" ? "" : "検証済みの日本語版は、その利用条件に従って使ってください。") +
+          "使った質問紙は下で選ぶとコピーに記録されます（選ばなければ「未指定」）。</p>"
         : "") +
+      '<label class="fl scmeth">使用した質問紙<select class="tsel" data-t="sc-meth">' +
+      scMethOpts(s)
+        .map((o) => '<option value="' + o[0] + '"' + ((S.dx.sm[s.id] || "") === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>")
+        .join("") +
+      "</select></label>" +
       (S.dx.scm !== "score" && s.stem
         ? '<p class="scst">' +
           esc(s.stem) +
@@ -11191,6 +11314,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     fav: dxList("pu-dxfav"),
     hist: dxList("pu-dxhist"),
     ck: {},
+    sm: {},
+    sin: {},
     ckOn: lsGet("pu-dxck", "0") === "1",
     view: lsGet("pu-dxview", "cat"),
     sc: {},
@@ -12602,6 +12727,8 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
     } else if (t === "ccr-sex") {
       S.ccr.sex = el.value;
       ccrUpdate();
+    } else if (t === "sc-meth") {
+      S.dx.sm[S.scv.open] = el.value;
     }
   });
   $("main").addEventListener("click", (e) => {
@@ -12729,6 +12856,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       const a = S.dx.sc[v] || (S.dx.sc[v] = []),
         sc = +b.dataset.s;
       a[i] = a[i] === sc ? null : sc;
+      (S.dx.sin[v] || (S.dx.sin[v] = {}))[S.dx.scm === "score" ? "score" : "q"] = 1;
       b.parentNode
         .querySelectorAll("button")
         .forEach((x) => x.setAttribute("aria-pressed", String(+x.dataset.s === a[i])));
@@ -12737,6 +12865,7 @@ mark.gd.cur { background:var(--accent-soft); box-shadow:0 0 0 1.5px var(--accent
       const id = S.scv.open;
       dxKeepScroll(() => {
         S.dx.sc[id] = [];
+        delete S.dx.sin[id];
       });
     } else if (t === "sc-open") {
       scOpen(v, null);
